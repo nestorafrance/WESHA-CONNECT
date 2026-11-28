@@ -1,0 +1,327 @@
+import { useState } from 'react';
+import { loadMembers } from '../lib/data';
+import { frDateTime, PERMISSION_LABEL, ROLE_LABEL } from '../lib/format';
+import { go } from '../lib/router';
+import { useSession } from '../lib/session';
+import { environment, humanError, must, rpc, supabase } from '../lib/supabase';
+import { Btn, Card, Empty, ErrorBox, Field, Loading, Pill, shareLink, Tabs, TopBar, toast, useLoad } from '../ui';
+
+export function Team() {
+  const s = useSession();
+  const org = s.current!;
+  const canAdmin = s.isOwnerAdmin;
+  const [tab, setTab] = useState<'membres' | 'inviter' | 'demandes' | 'delegations'>('membres');
+  const members = useLoad(() => loadMembers(org.organization_id), [org.organization_id]);
+  const requests = useLoad(async () => (canAdmin ? must(supabase.from('join_requests').select('id, user_id, created_at, message').eq('organization_id', org.organization_id).eq('kind', 'join').eq('status', 'pending')) : []) as Promise<{ id: string; user_id: string; created_at: string; message: string | null }[]>, [org.organization_id]);
+  const delegations = useLoad(async () => (canAdmin ? must(supabase.from('delegations').select('*').eq('organization_id', org.organization_id).order('created_at', { ascending: false })) : []) as Promise<{
+    id: string; grantee_membership_id: string; permission: string; expires_at: string; revoked_at: string | null;
+  }[]>, [org.organization_id]);
+  const [error, setError] = useState<string | null>(null);
+  const [inv, setInv] = useState({ email: '', role: 'technician', job_title: '' });
+  const [del, setDel] = useState({ membership: '', permission: 'invite_members', days: '30' });
+  const verified = org.organizations.verification === 'verified';
+
+  const act = async (fn: string, args: Record<string, unknown>, msg: string) => {
+    try {
+      await rpc(fn, args);
+      toast(msg);
+      setError(null);
+      await Promise.all([members.reload(), requests.reload(), delegations.reload()]);
+    } catch (x) {
+      setError(humanError(x));
+    }
+  };
+
+  return (
+    <div className="page">
+      <TopBar title="Équipe" backTo="/profil" />
+      <p className="muted small center">{org.organizations.legal_name}</p>
+      {canAdmin && (
+        <Tabs tabs={[['membres', 'Membres'], ['inviter', 'Inviter'], ['demandes', `Demandes${requests.data?.length ? ` (${requests.data.length})` : ''}`], ['delegations', 'Délégations']]} value={tab} onChange={setTab} />
+      )}
+      <ErrorBox error={error} />
+      {tab === 'membres' && (
+        <Card>
+          {members.loading && <Loading />}
+          {(members.data ?? []).map((m) => (
+            <div key={m.id} className="member">
+              <div className="row-main">
+                <strong>{m.name}{m.user_id === s.userId ? ' (vous)' : ''}</strong>
+                <span className="muted small">{m.job_title ?? ''}{m.phone ? ` · ${m.phone}` : ''}</span>
+              </div>
+              {canAdmin && m.user_id !== s.userId ? (
+                <div className="member-actions">
+                  <select value={m.role} onChange={(e) => act('update_membership', { p_membership: m.id, p_role: e.target.value, p_job_title: m.job_title }, 'Rôle modifié')}>
+                    {Object.entries(ROLE_LABEL).filter(([k]) => k !== 'owner' || m.role === 'owner' || s.current?.role === 'owner').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                  <Btn small kind="danger" onClick={() => { if (window.confirm(`Révoquer immédiatement l’accès de ${m.name} ?`)) return act('revoke_membership', { p_membership: m.id }, 'Accès révoqué'); }}>Révoquer</Btn>
+                </div>
+              ) : (
+                <Pill>{ROLE_LABEL[m.role]}</Pill>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
+      {tab === 'inviter' && canAdmin && (
+        <Card>
+          {!verified && <p className="warn">Les invitations s’ouvrent après la vérification de l’entreprise.</p>}
+          <Field label="E-mail du collaborateur"><input type="email" value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} /></Field>
+          <Field label="Rôle">
+            <select value={inv.role} onChange={(e) => setInv({ ...inv, role: e.target.value })}>
+              {['admin', 'manager', 'technician', 'guest'].map((k) => <option key={k} value={k}>{ROLE_LABEL[k]}</option>)}
+            </select>
+          </Field>
+          <Field label="Fonction" hint="Libre : Poseur, Soudeur, Chef d’équipe…"><input value={inv.job_title} onChange={(e) => setInv({ ...inv, job_title: e.target.value })} /></Field>
+          <Btn disabled={!verified || !inv.email} onClick={async () => {
+            try {
+              const token = await rpc<string>('invite_member', { p_org: org.organization_id, p_email: inv.email.trim(), p_role: inv.role, p_job_title: inv.job_title || null });
+              const url = `${window.location.origin}/app/#/invitation?t=${token}&e=${encodeURIComponent(inv.email.trim().toLowerCase())}`;
+              await shareLink(url, `${s.profile?.first_name ?? ''} vous invite à rejoindre ${org.organizations.legal_name} sur WESHA CONNECT`);
+              setInv({ email: '', role: 'technician', job_title: '' });
+            } catch (x) {
+              setError(humanError(x));
+            }
+          }}>Créer et partager le lien</Btn>
+          <p className="small muted">Envoyez le lien par SMS, WhatsApp ou e-mail. Valable 7 jours, une seule fois, uniquement pour cette adresse e-mail.</p>
+        </Card>
+      )}
+      {tab === 'demandes' && canAdmin && (
+        <Card>
+          {(requests.data ?? []).map((r) => (
+            <div key={r.id} className="member">
+              <div className="row-main"><strong>Demande de rattachement</strong><span className="muted small">{frDateTime(r.created_at)}</span></div>
+              <div className="member-actions">
+                <Btn small kind="ok" onClick={() => act('decide_join', { p_request: r.id, p_approve: true, p_role: 'technician' }, 'Accepté comme technicien')}>Accepter</Btn>
+                <Btn small kind="danger" onClick={() => act('decide_join', { p_request: r.id, p_approve: false }, 'Refusé')}>Refuser</Btn>
+              </div>
+            </div>
+          ))}
+          {requests.data?.length === 0 && <Empty>Aucune demande en attente.</Empty>}
+        </Card>
+      )}
+      {tab === 'delegations' && canAdmin && (
+        <Card>
+          <p className="small muted">Délégations temporaires, 90 jours maximum, révocables à tout moment. Alertes prévues à 60, 83 et 89 jours.</p>
+          <Field label="Collaborateur">
+            <select value={del.membership} onChange={(e) => setDel({ ...del, membership: e.target.value })}>
+              <option value="">— Choisir —</option>
+              {(members.data ?? []).filter((m) => m.user_id !== s.userId).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Droit délégué">
+            <select value={del.permission} onChange={(e) => setDel({ ...del, permission: e.target.value })}>
+              {Object.entries(PERMISSION_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+          <Field label="Durée">
+            <select value={del.days} onChange={(e) => setDel({ ...del, days: e.target.value })}>
+              {['7', '30', '60', '89'].map((d) => <option key={d} value={d}>{d} jours</option>)}
+            </select>
+          </Field>
+          <Btn disabled={!del.membership || !verified} onClick={() => act('grant_delegation', {
+            p_membership: del.membership, p_permission: del.permission, p_expires_at: new Date(Date.now() + Number(del.days) * 86400000).toISOString(),
+          }, 'Délégation accordée')}>Déléguer</Btn>
+          {(delegations.data ?? []).map((d) => {
+            const m = members.data?.find((x) => x.id === d.grantee_membership_id);
+            const active = !d.revoked_at && new Date(d.expires_at) > new Date();
+            return (
+              <div key={d.id} className="member">
+                <div className="row-main">
+                  <strong>{PERMISSION_LABEL[d.permission]}</strong>
+                  <span className="muted small">{m?.name ?? 'Collaborateur'} · jusqu’au {new Date(d.expires_at).toLocaleDateString('fr-FR')}</span>
+                </div>
+                {active ? <Btn small kind="danger" onClick={() => act('revoke_delegation', { p_delegation: d.id }, 'Délégation révoquée')}>Révoquer</Btn>
+                  : <Pill>{d.revoked_at ? 'Révoquée' : 'Expirée'}</Pill>}
+              </div>
+            );
+          })}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+interface Notif { id: string; level: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }
+
+export function Notifications() {
+  const n = useLoad(async () => must(supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100)) as Promise<Notif[]>, [], 20000);
+  const s = useSession();
+  const pend = useLoad(async () => must(supabase.from('broadcast_recipients').select('broadcast_id, broadcasts(title, kind, author_label, created_at)').eq('user_id', s.userId!).is('acked_at', null)) as unknown as Promise<{
+    broadcast_id: string; broadcasts: { title: string; kind: string; author_label: string | null; created_at: string } | null;
+  }[]>, []);
+  return (
+    <div className="page">
+      <TopBar title="Alertes" right={<button className="icon-btn" aria-label="Tout marquer lu" onClick={async () => { await rpc('mark_notifications_read', { p_ids: null }); await n.reload(); }}>✓</button>} />
+      {(pend.data ?? []).length > 0 && (
+        <Card className="banner-warn">
+          <h3>Diffusions à traiter</h3>
+          {pend.data!.map((p) => (
+            <div key={p.broadcast_id} className="row-item" role="button" onClick={() => go(`/diffusion/${p.broadcast_id}`)}>
+              <div className="row-main"><strong>{p.broadcasts?.title}</strong><span className="muted small">{p.broadcasts?.author_label}</span></div>
+            </div>
+          ))}
+        </Card>
+      )}
+      <Card>
+        {n.loading && !n.data && <Loading />}
+        {(n.data ?? []).map((x) => (
+          <div key={x.id} className={`notif notif-${x.level} ${x.read_at ? 'read' : ''}`} role="button" onClick={async () => {
+            if (!x.read_at) await rpc('mark_notifications_read', { p_ids: [x.id] });
+            if (x.link) go(x.link.replace(/^#/, ''));
+            else await n.reload();
+          }}>
+            <span className="dot-level" />
+            <div>
+              <strong>{x.title}</strong>
+              {x.body && <p className="small">{x.body}</p>}
+              <span className="muted small">{frDateTime(x.created_at)}</span>
+            </div>
+          </div>
+        ))}
+        {n.data?.length === 0 && <Empty>Aucune alerte.</Empty>}
+      </Card>
+      <p className="small muted center">Rouge : sécurité · Jaune : action nécessaire · Vert : confirmation · Gris : information</p>
+    </div>
+  );
+}
+
+export function Admin() {
+  const s = useSession();
+  const reqs = useLoad(async () => must(supabase.from('join_requests').select('id, organization_id, user_id, document_path, status, created_at, decision_note, organizations(legal_name, siren, naf_code, legal_form)').eq('kind', 'verification').order('created_at', { ascending: false }).limit(100)) as unknown as Promise<{
+    id: string; organization_id: string; user_id: string; document_path: string | null; status: string; created_at: string; decision_note: string | null;
+    organizations: { legal_name: string; siren: string | null; naf_code: string | null; legal_form: string | null } | null;
+  }[]>, []);
+  const profiles = useLoad(async () => {
+    const ids = (reqs.data ?? []).map((r) => r.user_id);
+    return ids.length ? (must(supabase.from('profiles').select('id, first_name, last_name, phone').in('id', ids)) as Promise<{ id: string; first_name: string; last_name: string; phone: string | null }[]>) : [];
+  }, [reqs.data?.length]);
+  const [note, setNote] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  if (!s.isAdmin) return <div className="page"><TopBar title="Administration" backTo="/" /><Empty>Réservé à l’administrateur WESHA.</Empty></div>;
+  return (
+    <div className="page">
+      <TopBar title="Vérifications WESHA" backTo="/profil" />
+      <ErrorBox error={error} />
+      {(reqs.data ?? []).map((r) => {
+        const p = profiles.data?.find((x) => x.id === r.user_id);
+        return (
+          <Card key={r.id}>
+            <h3>{r.organizations?.legal_name}</h3>
+            <p className="small">SIREN {r.organizations?.siren ?? '—'} · APE {r.organizations?.naf_code ?? '—'} · {r.organizations?.legal_form ?? ''}</p>
+            <p className="small">Déclarant : {p ? `${p.first_name} ${p.last_name}` : '…'}{p?.phone ? ` · ${p.phone}` : ''}</p>
+            <p className="small muted">Reçu le {frDateTime(r.created_at)}</p>
+            {r.organizations?.siren && (
+              <p><a className="link" target="_blank" rel="noreferrer" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${r.organizations.siren}`}>Fiche publique (Annuaire des entreprises)</a></p>
+            )}
+            {r.document_path && (
+              <Btn small kind="secondary" onClick={async () => {
+                const { data, error: e } = await supabase.storage.from('verification-docs').createSignedUrl(r.document_path!, 300);
+                if (e || !data) setError(humanError(e));
+                else window.open(data.signedUrl, '_blank', 'noopener');
+              }}>Ouvrir le justificatif</Btn>
+            )}
+            {r.status === 'pending' ? (
+              <>
+                <input placeholder="Note (motif en cas de refus)" value={note[r.id] ?? ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
+                <div className="btn-row">
+                  <Btn kind="ok" onClick={async () => { try { await rpc('decide_verification', { p_request: r.id, p_approve: true, p_note: note[r.id] || null }); toast('Entreprise vérifiée'); await reqs.reload(); } catch (x) { setError(humanError(x)); } }}>Valider</Btn>
+                  <Btn kind="danger" onClick={async () => { try { await rpc('decide_verification', { p_request: r.id, p_approve: false, p_note: note[r.id] || 'Justificatif non conforme' }); toast('Refusé'); await reqs.reload(); } catch (x) { setError(humanError(x)); } }}>Refuser</Btn>
+                </div>
+              </>
+            ) : (
+              <Pill tone={r.status === 'approved' ? 'green' : 'red'}>{r.status === 'approved' ? 'Validée' : 'Refusée'}{r.decision_note ? ` · ${r.decision_note}` : ''}</Pill>
+            )}
+          </Card>
+        );
+      })}
+      {reqs.data?.length === 0 && <Empty>Aucune demande de vérification.</Empty>}
+    </div>
+  );
+}
+
+export function Profile() {
+  const s = useSession();
+  const [f, setF] = useState({
+    first_name: s.profile?.first_name ?? '', last_name: s.profile?.last_name ?? '', phone: s.profile?.phone ?? '',
+    avail_from: s.profile?.avail_from?.slice(0, 5) ?? '07:00', avail_to: s.profile?.avail_to?.slice(0, 5) ?? '19:00',
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'profil' | 'entreprise'>('profil');
+  return (
+    <div className="page">
+      <TopBar title="Profil" />
+      <Tabs tabs={[['profil', 'Mon profil'], ['entreprise', 'Mon entreprise']]} value={tab} onChange={setTab} />
+      {tab === 'profil' && (
+        <Card>
+          <p className="muted small">{s.email}</p>
+          <div className="row2">
+            <Field label="Prénom"><input value={f.first_name} onChange={(e) => setF({ ...f, first_name: e.target.value })} /></Field>
+            <Field label="Nom"><input value={f.last_name} onChange={(e) => setF({ ...f, last_name: e.target.value })} /></Field>
+          </div>
+          <Field label="Téléphone"><input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+          <h3>Droit à la déconnexion</h3>
+          <p className="small muted">Hors de ces horaires, les alertes ordinaires restent silencieuses. Les alertes de sécurité d’une mission active restent prioritaires.</p>
+          <div className="row2">
+            <Field label="Disponible de"><input type="time" value={f.avail_from} onChange={(e) => setF({ ...f, avail_from: e.target.value })} /></Field>
+            <Field label="à"><input type="time" value={f.avail_to} onChange={(e) => setF({ ...f, avail_to: e.target.value })} /></Field>
+          </div>
+          <ErrorBox error={error} />
+          <Btn onClick={async () => {
+            const { error: e } = await supabase.from('profiles').update({ ...f, phone: f.phone || null }).eq('id', s.userId!);
+            if (e) setError(humanError(e));
+            else { toast('Profil enregistré'); await s.reload(); }
+          }}>Enregistrer</Btn>
+        </Card>
+      )}
+      {tab === 'entreprise' && s.current && (
+        <>
+          <Card>
+            {s.memberships.length > 1 && (
+              <Field label="Entreprise active">
+                <select value={s.current.organization_id} onChange={(e) => s.setCurrentOrg(e.target.value)}>
+                  {s.memberships.map((m) => <option key={m.organization_id} value={m.organization_id}>{m.organizations.legal_name}</option>)}
+                </select>
+              </Field>
+            )}
+            <h3>{s.current.organizations.legal_name}</h3>
+            <p>
+              <Pill>{ROLE_LABEL[s.current.role]}</Pill>{' '}
+              {s.current.organizations.verification === 'verified' ? <Pill tone="green">Vérifiée</Pill> : <Pill tone="yellow">En attente</Pill>}
+              {s.current.organizations.is_demo && <> <Pill>Démo</Pill></>}
+            </p>
+            {s.current.job_title && <p className="small">Fonction : {s.current.job_title}</p>}
+          </Card>
+          <Card onClick={() => go('/equipe')}><h3>Équipe</h3><p className="small muted">Membres, invitations, rôles, délégations</p></Card>
+          {s.current.organizations.verification !== 'verified' && <Card onClick={() => go('/entreprise/verification')}><h3>Vérification</h3><p className="small muted">Déposer le Kbis</p></Card>}
+          <Card onClick={() => go('/entreprise/nouvelle')}><h3>Ajouter une autre entreprise</h3><p className="small muted">Un compte peut appartenir à plusieurs entreprises</p></Card>
+        </>
+      )}
+      {s.isAdmin && <Card onClick={() => go('/admin')}><h3>Administration WESHA</h3><p className="small muted">Vérification des entreprises</p></Card>}
+      <Btn kind="ghost" onClick={() => s.signOut()}>Se déconnecter</Btn>
+      <p className="small muted center">WESHA CONNECT · pilote · {environment}</p>
+    </div>
+  );
+}
+
+export function Sos() {
+  return (
+    <div className="page">
+      <TopBar title="SOS" backTo="/" />
+      <div className="sos-grid">
+        <a className="sos-btn" href="tel:112"><b>112</b><span>Urgences (Europe)</span></a>
+        <a className="sos-btn" href="tel:15"><b>15</b><span>SAMU</span></a>
+        <a className="sos-btn" href="tel:18"><b>18</b><span>Pompiers</span></a>
+        <a className="sos-btn" href="tel:17"><b>17</b><span>Police</span></a>
+        <a className="sos-btn sos-wide" href="sms:114"><b>114</b><span>Urgence par SMS (personnes sourdes, malentendantes ou ne pouvant pas parler)</span></a>
+      </div>
+      <Card>
+        <p className="small">
+          Ces boutons appellent directement les secours depuis votre téléphone. WESHA n’est <strong>pas</strong> un dispositif de
+          protection du travailleur isolé (PTI/DATI) et ne transmet aucune position. Prévenez ensuite votre responsable.
+        </p>
+        <Btn kind="danger" onClick={() => go('/signaler')}>Signaler un danger sur le chantier</Btn>
+      </Card>
+    </div>
+  );
+}

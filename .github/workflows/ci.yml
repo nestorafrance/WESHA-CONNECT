@@ -1,0 +1,57 @@
+name: Contrôles WESHA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  base-de-donnees:
+    name: Migrations + tests d'isolation A/B
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests de sécurité de la base
+        env:
+          DB_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: bash scripts/test-db.sh
+
+  application:
+    name: Compilation de l'application
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://exemple.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
+
+  secrets:
+    name: Aucune clé secrète dans le code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recherche de clés secrètes
+        run: |
+          if grep -rInE "sb_secret_[A-Za-z0-9]|service_role\"?\s*[:=]\s*\"?ey" --exclude-dir=.git --exclude-dir=node_modules . ; then
+            echo "Clé secrète trouvée dans le dépôt : à retirer et à régénérer." ; exit 1
+          fi

@@ -1,0 +1,8 @@
+# Déploiement Netlify depuis GitHub : l'application et le site sont dans app/
+[build]
+  base    = "app"
+  command = "npm install --no-audit --no-fund && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
