@@ -11,7 +11,7 @@ export function Team() {
   const s = useSession();
   const org = s.current!;
   const canAdmin = s.isOwnerAdmin;
-  const [tab, setTab] = useState<'membres' | 'inviter' | 'chantiers' | 'demandes' | 'delegations'>('membres');
+  const [tab, setTab] = useState<'membres' | 'inviter' | 'chantiers' | 'cartes' | 'demandes' | 'delegations'>('membres');
   const members = useLoad(() => loadMembers(org.organization_id), [org.organization_id]);
   const avatars = useAvatars((members.data ?? []).map((m) => m.user_id));
   const requests = useLoad(async () => (canAdmin ? must(supabase.from('join_requests').select('id, user_id, created_at, message').eq('organization_id', org.organization_id).eq('kind', 'join').eq('status', 'pending')) : []) as Promise<{ id: string; user_id: string; created_at: string; message: string | null }[]>, [org.organization_id]);
@@ -49,7 +49,7 @@ export function Team() {
       <TopBar title="Équipe" backTo="/profil" />
       <p className="muted small center">{org.organizations.legal_name}</p>
       {canAdmin && (
-        <Tabs tabs={[['membres', 'Membres'], ['inviter', 'Inviter'], ['chantiers', 'Chantiers attribués'], ['demandes', `Demandes${requests.data?.length ? ` (${requests.data.length})` : ''}`], ['delegations', 'Délégations']]} value={tab} onChange={setTab} />
+        <Tabs tabs={[['membres', 'Membres'], ['inviter', 'Inviter'], ['chantiers', 'Chantiers attribués'], ['cartes', 'Cartes BTP'], ['demandes', `Demandes${requests.data?.length ? ` (${requests.data.length})` : ''}`], ['delegations', 'Délégations']]} value={tab} onChange={setTab} />
       )}
       <ErrorBox error={error} />
       {tab === 'membres' && (
@@ -142,6 +142,7 @@ export function Team() {
           {(members.data ?? []).every((m) => !['manager', 'guest'].includes(m.role)) && <Empty>Aucun chargé d’affaires ni secrétaire dans l’équipe.</Empty>}
         </Card>
       )}
+      {tab === 'cartes' && canAdmin && <BtpCards orgId={org.organization_id} members={members.data ?? []} onChange={members.reload} />}
       {tab === 'demandes' && canAdmin && (
         <Card>
           {(requests.data ?? []).map((r) => (
@@ -368,6 +369,7 @@ export function Profile() {
       <TopBar title="Profil" />
       <Tabs tabs={[['profil', 'Mon profil'], ['entreprise', 'Mon entreprise']]} value={tab} onChange={setTab} />
       {tab === 'profil' && <PhotoCard />}
+      {tab === 'profil' && <MyBtpCard />}
       {tab === 'profil' && (
         <Card>
           <p className="muted small">{s.email}</p>
@@ -557,6 +559,116 @@ function PhotoCard() {
         </>
       )}
       {!file && <ErrorBox error={error} />}
+    </Card>
+  );
+}
+
+type BtpCard = { id: string; membership_id: string; holder_id: string; card_number: string; expires_on: string | null; document_path: string | null; status: string; verified_at: string | null };
+const BTP_STATUS: Record<string, [string, string]> = { deposee: ['Déposée, à vérifier', 'yellow'], verifiee: ['Vérifiée', 'green'], remplacee: ['Remplacée', 'grey'] };
+
+async function openBtpFile(cardId: string, setError: (e: string) => void) {
+  try {
+    const path = await rpc<string>('open_btp_card', { p_card: cardId });
+    const { data, error } = await supabase.storage.from('pro-docs').createSignedUrl(path, 120);
+    if (error || !data) throw error;
+    window.open(data.signedUrl, '_blank', 'noopener');
+  } catch (x) { setError(humanError(x)); }
+}
+
+/** Cartes BTP des salariés (§128) : dirigeant et administrateur uniquement. */
+function BtpCards({ orgId, members, onChange }: { orgId: string; members: { id: string; name: string; role: string; user_id: string; btp_card_required?: boolean }[]; onChange: () => Promise<void> }) {
+  const sess = useSession();
+  const cards = useLoad(async () => {
+    try { return (await must(supabase.from('btp_cards').select('*').eq('organization_id', orgId).neq('status', 'remplacee'))) as BtpCard[]; }
+    catch { return null; } // base pas encore à jour
+  }, [orgId]);
+  const [form, setForm] = useState<Record<string, { number: string; expires: string; file: File | null }>>({});
+  const [error, setError] = useState<string | null>(null);
+  if (cards.data === null) return <Card><Empty>Fonction bientôt disponible.</Empty></Card>;
+  return (
+    <Card>
+      <p className="small muted">À renseigner seulement pour les salariés soumis à la carte BTP selon leur activité réelle. Elle n’est ni une pièce d’identité,
+        ni une autorisation d’accès aux chantiers. Seuls vous et le salarié la voyez ; chaque ouverture du fichier est enregistrée.</p>
+      <ErrorBox error={error} />
+      {members.map((m) => {
+        const c = (cards.data ?? []).find((x) => x.membership_id === m.id);
+        const f = form[m.id] ?? { number: '', expires: '', file: null };
+        return (
+          <div key={m.id} className="member-block">
+            <strong>{m.name}</strong>
+            <label className="check">
+              <input type="checkbox" checked={!!m.btp_card_required} onChange={async (e) => {
+                try { await rpc('set_btp_card_required', { p_membership: m.id, p_required: e.target.checked }); await onChange(); } catch (x) { setError(humanError(x)); }
+              }} /> Soumis à la carte BTP
+            </label>
+            {c && (
+              <p className="small">
+                N° {c.card_number}{c.expires_on ? ` · valable jusqu’au ${new Date(c.expires_on).toLocaleDateString('fr-FR')}` : ''}{' '}
+                <Pill tone={BTP_STATUS[c.status][1]}>{BTP_STATUS[c.status][0]}</Pill>
+              </p>
+            )}
+            {c && (
+              <div className="btn-row">
+                {c.document_path && <Btn small kind="secondary" onClick={() => openBtpFile(c.id, setError)}>Voir la carte</Btn>}
+                {c.status === 'deposee' && m.user_id !== sess.userId && (
+                  <Btn small kind="ok" onClick={async () => {
+                    const note = window.prompt('Comment avez-vous vérifié la carte ? (ex. QR code contrôlé sur le site officiel)') ?? '';
+                    try { await rpc('verify_btp_card', { p_card: c.id, p_note: note }); toast('Carte vérifiée'); await cards.reload(); } catch (x) { setError(humanError(x)); }
+                  }}>Marquer vérifiée</Btn>
+                )}
+              </div>
+            )}
+            {m.btp_card_required && (
+              <details>
+                <summary className="small">{c ? 'Remplacer la carte' : 'Enregistrer la carte'}</summary>
+                <Field label="Numéro de carte"><input value={f.number} onChange={(e) => setForm({ ...form, [m.id]: { ...f, number: e.target.value } })} /></Field>
+                <Field label="Date de fin de validité"><input type="date" value={f.expires} onChange={(e) => setForm({ ...form, [m.id]: { ...f, expires: e.target.value } })} /></Field>
+                <Field label="Photo ou PDF de la carte (facultatif)">
+                  <input type="file" accept="application/pdf,image/*" onChange={(e) => setForm({ ...form, [m.id]: { ...f, file: e.target.files?.[0] ?? null } })} />
+                </Field>
+                <Btn small disabled={f.number.trim().length < 4} onClick={async () => {
+                  try {
+                    let path: string | null = null;
+                    if (f.file) {
+                      const ext = (f.file.name.split('.').pop() ?? 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+                      path = `${orgId}/${m.id}/carte-${Date.now()}.${ext}`;
+                      const up = await supabase.storage.from('pro-docs').upload(path, f.file, { contentType: f.file.type || 'image/jpeg' });
+                      if (up.error) throw up.error;
+                    }
+                    await rpc('add_btp_card', { p_membership: m.id, p_number: f.number, p_expires_on: f.expires || null, p_document_path: path });
+                    toast('Carte enregistrée'); setForm({ ...form, [m.id]: { number: '', expires: '', file: null } }); await cards.reload();
+                  } catch (x) { setError(humanError(x)); }
+                }}>Enregistrer</Btn>
+              </details>
+            )}
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+
+/** Le salarié consulte sa carte BTP (§128). */
+function MyBtpCard() {
+  const s = useSession();
+  const cards = useLoad(async () => {
+    try { return (await must(supabase.from('btp_cards').select('*').eq('holder_id', s.userId!).neq('status', 'remplacee'))) as BtpCard[]; }
+    catch { return []; }
+  }, [s.userId]);
+  const [error, setError] = useState<string | null>(null);
+  if (!cards.data?.length) return null;
+  return (
+    <Card>
+      <h3>Ma carte BTP</h3>
+      <ErrorBox error={error} />
+      {cards.data.map((c) => (
+        <div key={c.id}>
+          <p>N° {c.card_number}{c.expires_on ? ` · valable jusqu’au ${new Date(c.expires_on).toLocaleDateString('fr-FR')}` : ''}{' '}
+            <Pill tone={BTP_STATUS[c.status][1]}>{BTP_STATUS[c.status][0]}</Pill></p>
+          {c.document_path && <Btn small kind="secondary" onClick={() => openBtpFile(c.id, setError)}>Voir ma carte</Btn>}
+        </div>
+      ))}
+      <p className="small muted">Enregistrée par votre employeur. Visible uniquement par vous et la direction de votre entreprise.</p>
     </Card>
   );
 }

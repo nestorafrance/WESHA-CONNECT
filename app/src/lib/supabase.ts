@@ -71,6 +71,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_FUNCTION: 'Fonction inconnue.',
   CONSENT_REQUIRED: 'Cochez la case d’accord pour afficher votre photo.',
   INVALID_VISIBILITY: 'Choix de visibilité invalide.',
+  CARD_NUMBER_REQUIRED: 'Indiquez le numéro de la carte BTP.',
+  CARD_EXPIRED: 'Cette carte BTP est expirée.',
   INFO_MISSING: 'Demande incomplète (ancienne version) : demandez un complément.',
 };
 

@@ -80,6 +80,7 @@ export interface Member {
   status: string;
   function_code?: string | null;
   trade_code?: string | null;
+  btp_card_required?: boolean;
   name: string;
   phone: string | null;
 }
@@ -91,11 +92,11 @@ export async function loadMembers(orgId: string, includeRevoked = false): Promis
     if (!includeRevoked) q = q.eq('status', 'active');
     return q;
   };
-  let ms: Omit<Member, 'name' | 'phone'>[];
-  try {
-    ms = (await must(build('id, user_id, role, job_title, status, function_code, trade_code'))) as unknown as Omit<Member, 'name' | 'phone'>[];
-  } catch {
-    ms = (await must(build('id, user_id, role, job_title, status'))) as unknown as Omit<Member, 'name' | 'phone'>[]; // base pas encore à jour
+  let ms: Omit<Member, 'name' | 'phone'>[] = [];
+  // colonnes ajoutées par étapes : on retombe sur les plus anciennes si la base n'est pas encore à jour
+  for (const cols of ['id, user_id, role, job_title, status, function_code, trade_code, btp_card_required',
+    'id, user_id, role, job_title, status, function_code, trade_code', 'id, user_id, role, job_title, status']) {
+    try { ms = (await must(build(cols))) as unknown as Omit<Member, 'name' | 'phone'>[]; break; } catch { /* colonne absente */ }
   }
   const ids = ms.map((m) => m.user_id);
   const ps = ids.length

@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v5 — ajout §127). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v6 — ajout §128 et §129). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -36,7 +36,7 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | PILOT-1 | Matrice ascenseurs × niveaux | envisagé | envisagé | lot 6 |
 | OPS-1 | Sauvegardes + restauration testée | envisagé | — | décision n° 1 (Supabase Pro) |
 | OPS-2 | Publication automatique depuis GitHub | envisagé | — | liaison Netlify à faire |
-| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 353 contrôles locaux (dont 63 pour §122 et §127, pas encore en ligne), scénarios rejoués sur la base en ligne |
+| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 379 contrôles locaux (dont 89 pour §122, §127 et §128, pas encore en ligne), scénarios rejoués sur la base en ligne |
 | SEC-2 | Revue de sécurité indépendante | envisagé | — | avant données sensibles |
 | BP-1 | §118 Refus d'accès par défaut ; un élément « partagé » n'est visible que du donneur d'ordre, du décideur du GO et du client (plus des autres entreprises du chantier) | déployé | — | migration 8 `business_protect`, test `business_protect.sql` |
 | BP-2 | §118 Test EMC / concurrent / client commun / donneur d'ordre / fournisseur : balayage de toutes les tables, fichiers, URL directe, API, identifiant modifié | déployé | — | 41 contrôles, passés en local et en ligne (transaction annulée, 0 trace) |
@@ -86,3 +86,11 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | ID-4 | §127 Retrait immédiat ; ancien collègue sans accès ; fichier effaçable par la personne | testé (local) | développé | test |
 | ID-5 | §127 Métadonnées (GPS) retirées | — | développé | réencodage dans le téléphone ; non vérifiable par le serveur |
 | ID-6 | §127 Affichage dans plannings, messages, interventions, organigrammes | envisagé | partiel | équipe et profil seulement pour l'instant |
+| ID-7 | §128 Inscription des salariés sans pièce d'identité, sécurité sociale, nationalité, domicile, salaire ni santé | testé (local) | déployé | aucune colonne de ce type (contrôlé par test) |
+| BTP-1 | §128 Carte BTP seulement si le salarié y est soumis (choix de l'employeur) | testé (local) | développé | migration 12, test `btp_card.sql` ; **pas encore en ligne** |
+| BTP-2 | §128 Enregistrée par l'employeur, consultée par le salarié ; « déposée » ≠ « vérifiée » ; remplacement historisé | testé (local) | développé | `add_btp_card`, `verify_btp_card` |
+| BTP-3 | §128 Espace privé ; ni collègues, ni chargés d'affaires, ni autres entreprises ; ancien employeur coupé | testé (local) | développé | test |
+| BTP-4 | §128 Ouverture du fichier par l'employeur journalisée et limitée à 5 minutes (contrôle par la base) | testé (local) | développé | `open_btp_card` |
+| BTP-5 | §128 Vérification officielle automatique ; consultation hors ligne chiffrée | envisagé | envisagé | dépend d'un accès officiel et du lot hors ligne |
+| SEC-ACC-1 | §129 V1 : exigences configurables par chantier sensible, demandes de justificatifs, statuts, liens vers les portails externes | envisagé | envisagé | lot à part ; pièces d'identité jamais demandées à l'inscription |
+| SEC-ACC-2 | §129 V2 : transmission sécurisée des pièces, après audit | envisagé | — | — |
