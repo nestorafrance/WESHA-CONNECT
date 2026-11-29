@@ -4,6 +4,7 @@ import { useSession } from '../lib/session';
 import { humanError, must, rpc, supabase } from '../lib/supabase';
 import { Btn, Card, ErrorBox, Field, Pill, TopBar, toast, useLoad } from '../ui';
 import { takePendingLink } from './Auth';
+import { VERIF_STEP_LABEL, VERIF_STEP_TONE, type VerifStep } from '../lib/format';
 
 interface Company {
   siren: string;
@@ -236,16 +237,38 @@ export function NewOrganization() {
   );
 }
 
+type VerifReq = {
+  id: string; status: string; created_at: string; decision_note: string | null;
+  info_requested_at: string | null; info_request_note: string | null;
+  document_date: string | null; representative_name: string | null; representative_quality: string | null;
+};
+
+async function uploadVerifDoc(orgId: string, file: File, prefix: string): Promise<string> {
+  const ext = (file.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${orgId}/${prefix}-${Date.now()}.${ext}`;
+  const up = await supabase.storage.from('verification-docs').upload(path, file, { contentType: file.type || 'application/pdf' });
+  if (up.error) throw up.error;
+  return path;
+}
+
 export function Verification() {
   const s = useSession();
   const org = s.current;
+  const today = new Date().toISOString().slice(0, 10);
   const [file, setFile] = useState<File | null>(null);
+  const [mandate, setMandate] = useState<File | null>(null);
+  const [docDate, setDocDate] = useState('');
+  const [repName, setRepName] = useState(`${s.profile?.first_name ?? ''} ${s.profile?.last_name ?? ''}`.trim());
+  const [quality, setQuality] = useState<'dirigeant' | 'delegation'>('dirigeant');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const step = useLoad(async () => (org ? rpc<VerifStep | null>('org_verification_step', { p_org: org.organization_id }) : null), [org?.organization_id]);
   const reqs = useLoad(
     async () =>
       org
-        ? (must(supabase.from('join_requests').select('id, status, created_at, decision_note').eq('organization_id', org.organization_id)
-            .eq('kind', 'verification').order('created_at', { ascending: false })) as Promise<{ id: string; status: string; created_at: string; decision_note: string | null }[]>)
+        ? (must(supabase.from('join_requests')
+            .select('id, status, created_at, decision_note, info_requested_at, info_request_note, document_date, representative_name, representative_quality')
+            .eq('organization_id', org.organization_id).eq('kind', 'verification').order('created_at', { ascending: false })) as Promise<VerifReq[]>)
         : [],
     [org?.organization_id],
   );
@@ -257,58 +280,99 @@ export function Verification() {
   }, [org?.organizations.verification]);
 
   if (!org) return null;
-  const v = org.organizations.verification;
+  const st = step.data ?? null;
   const pending = (reqs.data ?? []).find((r) => r.status === 'pending');
   const last = (reqs.data ?? [])[0];
+  const canSubmit = org.role === 'owner' && (st === 'incomplete' || st === 'rejected' || st === 'renewal_due') && !pending;
+  const mustAnswer = org.role === 'owner' && st === 'info_requested' && pending;
+  const reload = async () => { await Promise.all([reqs.reload(), step.reload(), s.reload()]); };
 
   return (
     <div className="page">
       <TopBar title="Vérification" backTo="/" />
       <Card>
         <h2>{org.organizations.legal_name}</h2>
-        {v === 'verified' && <p><Pill tone="green">Entreprise vérifiée</Pill></p>}
-        {v === 'pending' && (
-          <p>
-            <Pill tone="yellow">En attente de vérification</Pill> Vous pouvez préparer votre espace. Les invitations, chantiers
-            partagés et diffusions s’ouvrent après vérification.
-          </p>
+        {st && <p><Pill tone={VERIF_STEP_TONE[st]}>{VERIF_STEP_LABEL[st]}</Pill></p>}
+        {(st === 'incomplete' || st === 'submitted' || st === 'in_review') && (
+          <p className="small">Vous pouvez préparer votre espace. Les chantiers, invitations et échanges avec d’autres entreprises
+            s’ouvrent après la vérification par l’équipe WESHA.</p>
         )}
-        {v === 'rejected' && <p><Pill tone="red">Vérification refusée</Pill> {last?.decision_note}</p>}
+        {st === 'rejected' && last?.decision_note && <p className="small">Motif : {last.decision_note}</p>}
+        {st === 'suspended' && <p className="small">L’accès aux chantiers est coupé. Contactez WESHA pour régulariser la situation.</p>}
+        {st === 'renewal_due' && <p className="small">Votre vérification arrive à échéance : déposez un justificatif récent pour éviter la coupure.</p>}
+        {pending && st !== 'info_requested' && (
+          <p className="small">Demande transmise le {new Date(pending.created_at).toLocaleDateString('fr-FR')}
+            {pending.representative_name ? ` par ${pending.representative_name}` : ''}. Un membre de l’équipe WESHA la vérifie à la main.</p>
+        )}
+        {org.role !== 'owner' && st !== 'verified' && <p className="small muted">Seul le dirigeant déclarant peut déposer les justificatifs.</p>}
       </Card>
-      {v !== 'verified' && org.role === 'owner' && (
+
+      {mustAnswer && (
         <Card>
-          <h3>Justificatif</h3>
-          {pending ? (
-            <p>Votre Kbis a été transmis le {new Date(pending.created_at).toLocaleDateString('fr-FR')}. L’équipe WESHA le vérifie.</p>
-          ) : (
-            <>
-              <p className="small">
-                Déposez un extrait Kbis de moins de 3 mois (ou l’avis de situation INSEE pour un entrepreneur individuel). Si vous
-                n’êtes pas dirigeant, joignez aussi un mandat signé. PDF ou photo.
-              </p>
-              <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <ErrorBox error={error} />
-              <Btn
-                disabled={!file}
-                onClick={async () => {
-                  if (!file) return;
-                  try {
-                    const ext = (file.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
-                    const path = `${org.organization_id}/kbis-${Date.now()}.${ext}`;
-                    const up = await supabase.storage.from('verification-docs').upload(path, file, { contentType: file.type || 'application/pdf' });
-                    if (up.error) throw up.error;
-                    await rpc('submit_verification', { p_org: org.organization_id, p_document_path: path });
-                    toast('Justificatif envoyé');
-                    await reqs.reload();
-                  } catch (x) {
-                    setError(humanError(x));
-                  }
-                }}
-              >
-                Envoyer pour vérification
-              </Btn>
-            </>
+          <h3>Complément demandé</h3>
+          <p className="warn">{pending!.info_request_note}</p>
+          <Field label="Nouveau justificatif (facultatif)">
+            <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+          <Field label="Date du nouveau justificatif">
+            <input type="date" max={today} value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+          </Field>
+          <Field label="Mandat signé (si vous n’êtes pas dirigeant)">
+            <input type="file" accept="application/pdf,image/*" onChange={(e) => setMandate(e.target.files?.[0] ?? null)} />
+          </Field>
+          <ErrorBox error={error} />
+          <Btn disabled={busy || (!file && !mandate && !docDate)} onClick={async () => {
+            setBusy(true); setError(null);
+            try {
+              const p = file ? await uploadVerifDoc(org.organization_id, file, 'justificatif') : null;
+              const m = mandate ? await uploadVerifDoc(org.organization_id, mandate, 'mandat') : null;
+              await rpc('answer_verification_request', {
+                p_request: pending!.id, p_document_path: p, p_document_date: docDate || null,
+                p_delegation_path: m, p_representative_quality: m ? 'delegation' : null,
+              });
+              toast('Complément envoyé'); await reload();
+            } catch (x) { setError(humanError(x)); } finally { setBusy(false); }
+          }}>Envoyer le complément</Btn>
+        </Card>
+      )}
+
+      {canSubmit && (
+        <Card>
+          <h3>{st === 'renewal_due' ? 'Renouveler la vérification' : 'Justificatifs'}</h3>
+          <p className="small">Extrait Kbis de moins de 3 mois (ou justificatif RNE / avis de situation INSEE si le Kbis ne s’applique pas).
+            PDF ou photo. Ces documents restent dans un espace privé : seule l’équipe WESHA les voit, jamais les autres entreprises.</p>
+          <Field label="Justificatif officiel">
+            <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+          <Field label="Date indiquée sur le justificatif">
+            <input type="date" max={today} value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+          </Field>
+          <Field label="Nom de la personne qui représente l’entreprise">
+            <input value={repName} onChange={(e) => setRepName(e.target.value)} />
+          </Field>
+          <div className="kind-pick">
+            <label><input type="radio" checked={quality === 'dirigeant'} onChange={() => setQuality('dirigeant')} /> Je suis dirigeant inscrit au registre</label>
+            <label><input type="radio" checked={quality === 'delegation'} onChange={() => setQuality('delegation')} /> Je suis salarié, mandaté par le dirigeant</label>
+          </div>
+          {quality === 'delegation' && (
+            <Field label="Mandat signé par le dirigeant">
+              <input type="file" accept="application/pdf,image/*" onChange={(e) => setMandate(e.target.files?.[0] ?? null)} />
+            </Field>
           )}
+          <ErrorBox error={error} />
+          <Btn disabled={busy || !file || !docDate || repName.trim().length < 3 || (quality === 'delegation' && !mandate)} onClick={async () => {
+            if (!file) return;
+            setBusy(true); setError(null);
+            try {
+              const p = await uploadVerifDoc(org.organization_id, file, 'justificatif');
+              const m = quality === 'delegation' && mandate ? await uploadVerifDoc(org.organization_id, mandate, 'mandat') : null;
+              await rpc('submit_verification', {
+                p_org: org.organization_id, p_document_path: p, p_document_date: docDate,
+                p_representative_name: repName.trim(), p_representative_quality: quality, p_delegation_path: m,
+              });
+              toast('Demande envoyée'); await reload();
+            } catch (x) { setError(humanError(x)); } finally { setBusy(false); }
+          }}>Envoyer pour vérification</Btn>
         </Card>
       )}
     </div>

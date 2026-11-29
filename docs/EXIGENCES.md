@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v2 — ajout §115 à §118). Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v3 — ajout §119 à §121). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -36,7 +36,7 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | PILOT-1 | Matrice ascenseurs × niveaux | envisagé | envisagé | lot 6 |
 | OPS-1 | Sauvegardes + restauration testée | envisagé | — | décision n° 1 (Supabase Pro) |
 | OPS-2 | Publication automatique depuis GitHub | envisagé | — | liaison Netlify à faire |
-| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 227 contrôles locaux, scénarios rejoués sur la base en ligne |
+| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 290 contrôles locaux, scénarios rejoués sur la base en ligne |
 | SEC-2 | Revue de sécurité indépendante | envisagé | — | avant données sensibles |
 | BP-1 | §118 Refus d'accès par défaut ; un élément « partagé » n'est visible que du donneur d'ordre, du décideur du GO et du client (plus des autres entreprises du chantier) | déployé | — | migration 8 `business_protect`, test `business_protect.sql` |
 | BP-2 | §118 Test EMC / concurrent / client commun / donneur d'ordre / fournisseur : balayage de toutes les tables, fichiers, URL directe, API, identifiant modifié | déployé | — | 41 contrôles, passés en local et en ligne (transaction annulée, 0 trace) |
@@ -51,3 +51,22 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | GPS-4 | §116 Points d'intérêt (entrées, parking, livraison, base vie…) avec photo, consignes, horaires | envisagé | envisagé | lot GPS et base vie |
 | BV-1 | §117 Fiche des conditions d'accueil (équipements, statut disponible / indisponible / non renseigné / hors service) | envisagé | envisagé | lot GPS et base vie |
 | BV-2 | §117 Signalements d'accueil avec suivi, sans suivi des salariés | envisagé | envisagé | lot GPS et base vie |
+| VB-1 | §121 SIRET obligatoire et données officielles SIRENE | déployé | déployé | fonction `siret-lookup` |
+| VB-2 | §121 Justificatif de moins de 3 mois, représentant, mandat si délégation | déployé | développé | migration 9, test `verified_business.sql` |
+| VB-3 | §121 8 statuts de vérification | déployé | développé | `org_verification_step` |
+| VB-4 | §121 Contrôle humain : prise en charge, liste de points obligatoire, complément, refus motivé | déployé | développé | migration 9 |
+| VB-5 | §121 Aucun accès aux affaires réelles avant vérification, après suspension ou à l'échéance | déployé | — | test : chef et technicien coupés, donneur d'ordre intact |
+| VB-6 | §121 Doublons, usurpation, invitations frauduleuses, élévation de privilèges | déployé | — | 63 contrôles, passés en local et en ligne |
+| VB-7 | §121 Administrateur WESHA sans conflit d'intérêt (fondateur compris) | déployé | développé | `CONFLICT_OF_INTEREST` |
+| VB-8 | §121 Renouvellement annuel, statut « à renouveler » à 30 jours | déployé | développé | échéance un an |
+| VB-9 | §121 Suspension et rétablissement motivés, notifiés, journalisés | déployé | développé | depuis la fiche d'une demande traitée |
+| VB-10 | §121 V2 : OCR, RNE automatique, contrôles périodiques, groupes, qualifications et assurances | envisagé | envisagé | V2 |
+| VB-11 | §121 V3 : SSO / SAML / SCIM, international | envisagé | envisagé | V3 |
+| TS-1 | §119 Registre des risques et des mesures réellement déployées | — | — | `docs/REGISTRE-RISQUES.md` |
+| TS-2 | §119 Double authentification (administrateurs d'abord) | envisagé | envisagé | **bloquant avant données réelles** |
+| TS-3 | §119 Sauvegardes et restauration testée | envisagé | — | **bloquant** : offre Supabase Pro |
+| TS-4 | §119 Procédure d'incident (RGPD 72 h) | envisagé | — | à rédiger |
+| TS-5 | §119 Trust Center (sessions, appareils, partages, alertes) | envisagé | envisagé | après V1 |
+| ST-1 | §120 Couche terrain complémentaire des ERP (pas d'ERP complet en V1) | validé | — | cadre du backlog |
+| ST-2 | §120 Modules activables par entreprise, noyau commun sans migration destructive | envisagé | envisagé | à concevoir avant le 2e module payant |
+| ST-3 | §120 WESHA BRIDGE (API, imports/exports, webhooks), source de référence par donnée | envisagé | envisagé | phase 6 |

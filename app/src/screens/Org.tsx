@@ -186,51 +186,110 @@ export function Notifications() {
   );
 }
 
+type AdminReq = {
+  id: string; organization_id: string; user_id: string; document_path: string | null; delegation_document_path: string | null;
+  status: string; created_at: string; decision_note: string | null; document_date: string | null;
+  representative_name: string | null; representative_quality: string | null;
+  review_started_at: string | null; info_requested_at: string | null; info_request_note: string | null;
+  organizations: { legal_name: string; siren: string | null; naf_code: string | null; legal_form: string | null; verification: string; suspended_reason: string | null } | null;
+};
+const CHECKS: [string, string][] = [
+  ['identity_matches_registry', 'Raison sociale, SIREN et adresse concordent avec SIRENE / RNE'],
+  ['company_active', 'Entreprise active (non radiée, non cessée)'],
+  ['document_recent', 'Justificatif officiel lisible, de moins de 3 mois'],
+  ['representative_has_power', 'Le représentant est dirigeant inscrit, ou le mandat est signé par un dirigeant inscrit'],
+];
+
+async function openVerifDoc(path: string, setError: (e: string) => void) {
+  const { data, error } = await supabase.storage.from('verification-docs').createSignedUrl(path, 300);
+  if (error || !data) setError(humanError(error));
+  else window.open(data.signedUrl, '_blank', 'noopener');
+}
+
 export function Admin() {
   const s = useSession();
-  const reqs = useLoad(async () => must(supabase.from('join_requests').select('id, organization_id, user_id, document_path, status, created_at, decision_note, organizations(legal_name, siren, naf_code, legal_form)').eq('kind', 'verification').order('created_at', { ascending: false }).limit(100)) as unknown as Promise<{
-    id: string; organization_id: string; user_id: string; document_path: string | null; status: string; created_at: string; decision_note: string | null;
-    organizations: { legal_name: string; siren: string | null; naf_code: string | null; legal_form: string | null } | null;
-  }[]>, []);
+  const reqs = useLoad(async () => must(supabase.from('join_requests')
+    .select('id, organization_id, user_id, document_path, delegation_document_path, status, created_at, decision_note, document_date, representative_name, representative_quality, review_started_at, info_requested_at, info_request_note, organizations(legal_name, siren, naf_code, legal_form, verification, suspended_reason)')
+    .eq('kind', 'verification').order('created_at', { ascending: false }).limit(100)) as unknown as Promise<AdminReq[]>, []);
   const profiles = useLoad(async () => {
     const ids = (reqs.data ?? []).map((r) => r.user_id);
     return ids.length ? (must(supabase.from('profiles').select('id, first_name, last_name, phone').in('id', ids)) as Promise<{ id: string; first_name: string; last_name: string; phone: string | null }[]>) : [];
   }, [reqs.data?.length]);
   const [note, setNote] = useState<Record<string, string>>({});
+  const [checks, setChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [error, setError] = useState<string | null>(null);
   if (!s.isAdmin) return <div className="page"><TopBar title="Administration" backTo="/" /><Empty>Réservé à l’administrateur WESHA.</Empty></div>;
+  const act = async (fn: string, args: Record<string, unknown>, ok: string) => {
+    setError(null);
+    try { await rpc(fn, args); toast(ok); await reqs.reload(); } catch (x) { setError(humanError(x)); }
+  };
   return (
     <div className="page">
       <TopBar title="Vérifications WESHA" backTo="/profil" />
+      <p className="small muted">Chaque décision est prise par une personne, après contrôle des pièces. Vous ne pouvez pas traiter une entreprise dont vous êtes membre.</p>
       <ErrorBox error={error} />
       {(reqs.data ?? []).map((r) => {
         const p = profiles.data?.find((x) => x.id === r.user_id);
+        const o = r.organizations;
+        const c = checks[r.id] ?? {};
+        const allChecked = CHECKS.every(([k]) => c[k]);
+        const n = note[r.id] ?? '';
         return (
           <Card key={r.id}>
-            <h3>{r.organizations?.legal_name}</h3>
-            <p className="small">SIREN {r.organizations?.siren ?? '—'} · APE {r.organizations?.naf_code ?? '—'} · {r.organizations?.legal_form ?? ''}</p>
+            <h3>{o?.legal_name}</h3>
+            <p className="small">SIREN {o?.siren ?? '—'} · APE {o?.naf_code ?? '—'} · {o?.legal_form ?? ''}</p>
             <p className="small">Déclarant : {p ? `${p.first_name} ${p.last_name}` : '…'}{p?.phone ? ` · ${p.phone}` : ''}</p>
+            <p className="small">Représentant : {r.representative_name ?? <em>non renseigné</em>}
+              {r.representative_quality ? ` · ${r.representative_quality === 'dirigeant' ? 'dirigeant inscrit' : 'salarié mandaté'}` : ''}
+              {r.document_date ? ` · justificatif du ${new Date(r.document_date).toLocaleDateString('fr-FR')}` : ''}</p>
             <p className="small muted">Reçu le {frDateTime(r.created_at)}</p>
-            {r.organizations?.siren && (
-              <p><a className="link" target="_blank" rel="noreferrer" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${r.organizations.siren}`}>Fiche publique (Annuaire des entreprises)</a></p>
+            {o?.siren && (
+              <p><a className="link" target="_blank" rel="noreferrer" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${o.siren}`}>Fiche publique (Annuaire des entreprises)</a></p>
             )}
-            {r.document_path && (
-              <Btn small kind="secondary" onClick={async () => {
-                const { data, error: e } = await supabase.storage.from('verification-docs').createSignedUrl(r.document_path!, 300);
-                if (e || !data) setError(humanError(e));
-                else window.open(data.signedUrl, '_blank', 'noopener');
-              }}>Ouvrir le justificatif</Btn>
-            )}
+            <div className="btn-row">
+              {r.document_path && <Btn small kind="secondary" onClick={() => openVerifDoc(r.document_path!, setError)}>Justificatif</Btn>}
+              {r.delegation_document_path && <Btn small kind="secondary" onClick={() => openVerifDoc(r.delegation_document_path!, setError)}>Mandat</Btn>}
+            </div>
             {r.status === 'pending' ? (
               <>
-                <input placeholder="Note (motif en cas de refus)" value={note[r.id] ?? ''} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
-                <div className="btn-row">
-                  <Btn kind="ok" onClick={async () => { try { await rpc('decide_verification', { p_request: r.id, p_approve: true, p_note: note[r.id] || null }); toast('Entreprise vérifiée'); await reqs.reload(); } catch (x) { setError(humanError(x)); } }}>Valider</Btn>
-                  <Btn kind="danger" onClick={async () => { try { await rpc('decide_verification', { p_request: r.id, p_approve: false, p_note: note[r.id] || 'Justificatif non conforme' }); toast('Refusé'); await reqs.reload(); } catch (x) { setError(humanError(x)); } }}>Refuser</Btn>
-                </div>
+                {r.info_requested_at ? (
+                  <p className="warn">Complément demandé le {frDateTime(r.info_requested_at)} : {r.info_request_note}. En attente de l’entreprise.</p>
+                ) : !r.review_started_at ? (
+                  <Btn small onClick={() => act('start_verification_review', { p_request: r.id }, 'Demande prise en charge')}>Prendre en charge</Btn>
+                ) : (
+                  <>
+                    <h4>Points de contrôle</h4>
+                    {CHECKS.map(([k, label]) => (
+                      <label key={k} className="check">
+                        <input type="checkbox" checked={!!c[k]} onChange={(e) => setChecks({ ...checks, [r.id]: { ...c, [k]: e.target.checked } })} /> {label}
+                      </label>
+                    ))}
+                    <input placeholder="Note (obligatoire pour refuser ou demander un complément)" value={n} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
+                    <div className="btn-row">
+                      <Btn kind="ok" disabled={!allChecked} onClick={() => act('decide_verification', { p_request: r.id, p_approve: true, p_note: n || null, p_checklist: c }, 'Entreprise vérifiée')}>Valider</Btn>
+                      <Btn kind="secondary" disabled={n.trim().length < 5} onClick={() => act('request_verification_info', { p_request: r.id, p_note: n }, 'Complément demandé')}>Demander un complément</Btn>
+                      <Btn kind="danger" disabled={n.trim().length < 5} onClick={() => act('decide_verification', { p_request: r.id, p_approve: false, p_note: n }, 'Refusé')}>Refuser</Btn>
+                    </div>
+                  </>
+                )}
               </>
             ) : (
               <Pill tone={r.status === 'approved' ? 'green' : 'red'}>{r.status === 'approved' ? 'Validée' : 'Refusée'}{r.decision_note ? ` · ${r.decision_note}` : ''}</Pill>
+            )}
+            {r.status !== 'pending' && o && (
+              o.verification === 'suspended' ? (
+                <>
+                  <p className="warn">Compte suspendu : {o.suspended_reason}</p>
+                  <input placeholder="Motif du rétablissement" value={n} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
+                  <Btn small kind="ok" disabled={n.trim().length < 5} onClick={() => act('reinstate_organization', { p_org: r.organization_id, p_note: n }, 'Compte rétabli')}>Rétablir</Btn>
+                </>
+              ) : o.verification === 'verified' && r.status === 'approved' ? (
+                <details>
+                  <summary className="small">Suspendre ce compte</summary>
+                  <input placeholder="Motif de la suspension (obligatoire)" value={n} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
+                  <Btn small kind="danger" disabled={n.trim().length < 5} onClick={() => act('suspend_organization', { p_org: r.organization_id, p_reason: n }, 'Compte suspendu')}>Suspendre</Btn>
+                </details>
+              ) : null
             )}
           </Card>
         );

@@ -75,7 +75,7 @@ select pg_temp.fails(format($q$select public.create_organization('111111111','Co
                      'ORG_EXISTS', 'pas de doublon sur un même SIREN');
 insert into storage.objects (bucket_id, name, owner)
   values ('verification-docs', pg_temp.txt('orgA') || '/kbis.pdf', auth.uid());
-insert into ids select 'reqA', public.submit_verification(pg_temp.id('orgA'), pg_temp.txt('orgA') || '/kbis.pdf')::text;
+insert into ids select 'reqA', public.submit_verification(pg_temp.id('orgA'), pg_temp.txt('orgA') || '/kbis.pdf', p_document_date => current_date - 10, p_representative_name => 'Gérant déclaré', p_representative_quality => 'dirigeant')::text;
 select pg_temp.fails(format($q$select public.decide_verification(%L, true)$q$, pg_temp.id('reqA')),
                      'FORBIDDEN', 'un gérant ne peut pas valider sa propre entreprise');
 select pg_temp.fails(format($q$update public.organizations set verification = 'verified' where id = %L$q$, pg_temp.id('orgA')),
@@ -110,7 +110,7 @@ select pg_temp.fails(format($q$select public.submit_verification(%L, %L)$q$, pg_
 select pg_temp.fails(format($q$insert into public.memberships (organization_id, user_id, role) values (%L, auth.uid(), 'owner')$q$, pg_temp.id('orgA')),
                      'permission denied', 'B ne peut pas s''ajouter lui-même dans A');
 insert into storage.objects (bucket_id, name) values ('verification-docs', pg_temp.txt('orgB') || '/kbis.pdf');
-insert into ids select 'reqB', public.submit_verification(pg_temp.id('orgB'), pg_temp.txt('orgB') || '/kbis.pdf')::text;
+insert into ids select 'reqB', public.submit_verification(pg_temp.id('orgB'), pg_temp.txt('orgB') || '/kbis.pdf', p_document_date => current_date - 10, p_representative_name => 'Gérant déclaré', p_representative_quality => 'dirigeant')::text;
 reset role;
 
 -- ===== L'administrateur WESHA valide A et B ============================
@@ -120,8 +120,8 @@ select pg_temp.ok((select count(*) from public.join_requests where kind = 'verif
                   'l''administrateur WESHA voit les demandes en attente');
 select pg_temp.ok((select count(*) from storage.objects where bucket_id = 'verification-docs') = 2,
                   'l''administrateur WESHA peut lire les Kbis');
-select public.decide_verification(pg_temp.id('reqA'), true, 'Kbis conforme');
-select public.decide_verification(pg_temp.id('reqB'), true, 'Kbis conforme');
+select public.decide_verification(pg_temp.id('reqA'), true, 'Kbis conforme', '{"identity_matches_registry":true,"document_recent":true,"representative_has_power":true,"company_active":true}'::jsonb);
+select public.decide_verification(pg_temp.id('reqB'), true, 'Kbis conforme', '{"identity_matches_registry":true,"document_recent":true,"representative_has_power":true,"company_active":true}'::jsonb);
 select pg_temp.ok(public.org_is_verified(pg_temp.id('orgA')) and public.org_is_verified(pg_temp.id('orgB')),
                   'A et B sont vérifiées');
 reset role;

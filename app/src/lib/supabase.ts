@@ -57,6 +57,17 @@ const MESSAGES: Record<string, string> = {
   FILE_NOT_FOUND: 'La photo n’a pas été reçue. Réessayez.',
   NO_RECIPIENT: 'Choisissez au moins un destinataire.',
   RECIPIENT_NOT_ON_SITE: 'Un destinataire ne participe pas au chantier.',
+  DOCUMENT_DATE_REQUIRED: 'Indiquez la date du justificatif.',
+  DOCUMENT_TOO_OLD: 'Le justificatif a plus de 3 mois : demandez un extrait récent.',
+  INVALID_DATE: 'Date invalide.',
+  REPRESENTATIVE_REQUIRED: 'Indiquez qui représente l’entreprise et à quel titre.',
+  DELEGATION_REQUIRED: 'Si vous n’êtes pas dirigeant, joignez le mandat signé par le dirigeant.',
+  ALREADY_PENDING: 'Une demande est déjà en cours d’examen.',
+  ORG_SUSPENDED: 'Compte suspendu : contactez WESHA.',
+  CONFLICT_OF_INTEREST: 'Vous êtes membre de cette entreprise : un autre administrateur WESHA doit la traiter.',
+  CHECKLIST_INCOMPLETE: 'Cochez tous les points de contrôle avant de valider.',
+  INFO_PENDING: 'Un complément a été demandé : attendez la réponse de l’entreprise.',
+  INFO_MISSING: 'Demande incomplète (ancienne version) : demandez un complément.',
 };
 
 export function humanError(e: unknown): string {

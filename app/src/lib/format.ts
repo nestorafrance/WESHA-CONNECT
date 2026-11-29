@@ -142,3 +142,20 @@ export function parseGps(text: string): [number, number] | null {
   if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) return null;
   return [Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6];
 }
+
+/** Statuts de vérification d'une entreprise (§121), calculés par le serveur. */
+export type VerifStep = 'incomplete' | 'submitted' | 'in_review' | 'info_requested' | 'verified' | 'renewal_due' | 'rejected' | 'suspended';
+export const VERIF_STEP_LABEL: Record<VerifStep, string> = {
+  incomplete: 'Inscription incomplète',
+  submitted: 'Demande déposée',
+  in_review: 'Vérification en cours',
+  info_requested: 'Justificatif complémentaire demandé',
+  verified: 'Entreprise vérifiée',
+  renewal_due: 'Vérification à renouveler',
+  rejected: 'Demande refusée',
+  suspended: 'Compte suspendu',
+};
+export const VERIF_STEP_TONE: Record<VerifStep, 'green' | 'yellow' | 'red' | 'grey'> = {
+  incomplete: 'grey', submitted: 'yellow', in_review: 'yellow', info_requested: 'red',
+  verified: 'green', renewal_due: 'yellow', rejected: 'red', suspended: 'red',
+};
