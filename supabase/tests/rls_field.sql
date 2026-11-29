@@ -152,8 +152,9 @@ select pg_temp.ok((select count(*) from public.messages where channel = 'shared'
 select pg_temp.ok((select count(*) from public.reports) = 1, 'B voit le signalement partagé');
 select pg_temp.ok((select count(*) from public.notifications where level = 'red') >= 1, 'B reçoit une alerte rouge pour le danger');
 select pg_temp.ok((select count(*) from storage.objects where bucket_id = 'site-media') = 1, 'B voit la photo partagée');
-select pg_temp.ok((select count(*) from public.intervention_events where intervention_id = pg_temp.id('int1')) >= 6,
-                  'l''historique de l''intervention est complet');
+select pg_temp.ok((select count(*) from public.intervention_events where intervention_id = pg_temp.id('int1')) >= 1
+                  and (select count(*) from public.intervention_events where intervention_id = pg_temp.id('int1') and kind <> 'status') = 0,
+                  'B (autre entreprise) ne voit que les changements de statut, pas le journal interne de A');
 select public.resolve_report(pg_temp.id('rep'), 'leve', 'Garde-corps posé');
 reset role;
 

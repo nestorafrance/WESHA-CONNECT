@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v1). Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v2 — ajout §115 à §118). Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -36,5 +36,18 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | PILOT-1 | Matrice ascenseurs × niveaux | envisagé | envisagé | lot 6 |
 | OPS-1 | Sauvegardes + restauration testée | envisagé | — | décision n° 1 (Supabase Pro) |
 | OPS-2 | Publication automatique depuis GitHub | envisagé | — | liaison Netlify à faire |
-| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 186 contrôles locaux, scénarios rejoués sur la base en ligne |
+| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 227 contrôles locaux, scénarios rejoués sur la base en ligne |
 | SEC-2 | Revue de sécurité indépendante | envisagé | — | avant données sensibles |
+| BP-1 | §118 Refus d'accès par défaut ; un élément « partagé » n'est visible que du donneur d'ordre, du décideur du GO et du client (plus des autres entreprises du chantier) | déployé | — | migration 8 `business_protect`, test `business_protect.sql` |
+| BP-2 | §118 Test EMC / concurrent / client commun / donneur d'ordre / fournisseur : balayage de toutes les tables, fichiers, URL directe, API, identifiant modifié | déployé | — | 41 contrôles, passés en local et en ligne (transaction annulée, 0 trace) |
+| BP-3 | §118 Le fournisseur ne remonte pas aux autres affaires de l'entreprise | déployé | — | test BP-2 |
+| BP-4 | §118 Journal d'intervention interne à l'entreprise ; les tiers ne voient que les changements de statut | déployé | à vérifier | fuite corrigée (intitulé de demande de matériel visible du client) |
+| BP-5 | §118 Révocation : plus aucun accès, diffusions et notifications masquées (conservées en base) | déployé | — | test BP-2, section 5 |
+| BP-6 | §118 Exports, mode hors ligne, notifications push : mêmes règles | envisagé | — | à tester quand ces fonctions existeront |
+| OFF-1 | §115 Hors ligne : file d'attente persistante (IndexedDB), identifiants uniques, états visibles, jamais « transmis » si local | envisagé | envisagé | prochain lot |
+| GPS-1 | §116 Création de chantier par coordonnées GPS | déployé | développé | migration 5 (interface non publiée) |
+| GPS-2 | §116 Liens Google Maps, Waze, Apple Plans | — | développé | `mapLinks` (interface non publiée) |
+| GPS-3 | §116 Lien Google/Waze collé, point sur carte | envisagé | envisagé | lot GPS et base vie |
+| GPS-4 | §116 Points d'intérêt (entrées, parking, livraison, base vie…) avec photo, consignes, horaires | envisagé | envisagé | lot GPS et base vie |
+| BV-1 | §117 Fiche des conditions d'accueil (équipements, statut disponible / indisponible / non renseigné / hors service) | envisagé | envisagé | lot GPS et base vie |
+| BV-2 | §117 Signalements d'accueil avec suivi, sans suivi des salariés | envisagé | envisagé | lot GPS et base vie |
