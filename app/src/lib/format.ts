@@ -41,6 +41,7 @@ export const REPORT_CATEGORY: Record<string, string> = {
   absence_autorisation: 'Absence d’autorisation',
   reserve: 'Réserve',
   conditions_travail: 'Conditions de travail',
+  intemperies: 'Intempéries',
   autre: 'Autre',
 };
 export const URGENCY_LABEL: Record<string, string> = { basse: 'Basse', normale: 'Normale', haute: 'Haute', critique: 'Critique' };

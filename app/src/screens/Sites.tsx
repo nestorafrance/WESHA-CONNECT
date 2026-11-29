@@ -1,4 +1,5 @@
 import { SiteDocuments } from './Documents';
+import { SiteWeather, WeatherStops } from './Weather';
 import { useEffect, useRef, useState } from 'react';
 import {
   type Intervention, INT_SELECT, loadParticipants, type Participant, type Site, SITE_SELECT, signedUrls, uploadPhoto,
@@ -206,6 +207,8 @@ export function SiteDetail({ id, tab: initialTab }: { id: string; tab?: string }
         onChange={(t) => { setTab(t); window.history.replaceState(null, '', `#/chantier/${id}?t=${t}`); }}
       />
       {tab === 'infos' && <SiteInfos site={x} showCodes={!partner} />}
+      {tab === 'infos' && <SiteWeather siteId={id} lat={x.latitude} lng={x.longitude} />}
+      {tab === 'infos' && !partner && <SiteWeatherStops siteId={id} orgId={myOrgOnSite} canManage={chefLike && s.managerOrgIds.includes(myOrgOnSite)} />}
       {tab === 'interventions' && <SiteInterventions siteId={id} parts={parts.data ?? []} />}
       {tab === 'signalements' && <SiteReports siteId={id} isOwnerManager={isOwnerManager} profile={profile} />}
       {tab === 'documents' && <SiteDocuments siteId={id} myOrgId={myOrgOnSite} canManage={chefLike && s.managerOrgIds.includes(myOrgOnSite)} />}
@@ -649,4 +652,11 @@ function SiteCompanies({ site, parts, isOwnerManager }: { site: Site; parts: Par
       )}
     </Card>
   );
+}
+
+function SiteWeatherStops({ siteId, orgId, canManage }: { siteId: string; orgId: string | null; canManage: boolean }) {
+  const ints = useLoad(async () => (canManage && orgId
+    ? must(supabase.from('interventions').select('id, title').eq('site_id', siteId).eq('organization_id', orgId).not('status', 'in', '(termine,receptionne)'))
+    : []) as Promise<{ id: string; title: string }[]>, [siteId, orgId, canManage]);
+  return <WeatherStops siteId={siteId} orgId={orgId} canManage={canManage} interventions={ints.data ?? []} />;
 }

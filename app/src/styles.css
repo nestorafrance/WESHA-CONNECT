@@ -354,3 +354,7 @@ a.btn:not(.btn-small) { line-height: 56px; }
 .photo-row { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
 
 .offline-banner { display: block; background: #1f2937; color: #fff; padding: 10px 14px; font-size: 15px; text-decoration: none; position: sticky; top: 0; z-index: 30; }
+
+.wx-day { padding: 10px 0; border-bottom: 1px solid #e5e7eb; }
+.wx-day:last-of-type { border-bottom: 0; }
+.wx-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v8 — ajout §131 et §132 ; migrations 10 et 12 en ligne). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v9 — ajout §133 ; migrations 1 à 13 en ligne). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -36,7 +36,7 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | PILOT-1 | Matrice ascenseurs × niveaux | envisagé | envisagé | lot 6 |
 | OPS-1 | Sauvegardes + restauration testée | envisagé | — | décision n° 1 (Supabase Pro) |
 | OPS-2 | Publication automatique depuis GitHub | envisagé | — | liaison Netlify à faire |
-| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 379 contrôles locaux (dont 89 pour §122, §127 et §128, pas encore en ligne), scénarios rejoués sur la base en ligne |
+| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 399 contrôles locaux ; chaque lot rejoué sur la base en ligne, scénarios rejoués sur la base en ligne |
 | SEC-2 | Revue de sécurité indépendante | envisagé | — | avant données sensibles |
 | BP-1 | §118 Refus d'accès par défaut ; un élément « partagé » n'est visible que du donneur d'ordre, du décideur du GO et du client (plus des autres entreprises du chantier) | déployé | — | migration 8 `business_protect`, test `business_protect.sql` |
 | BP-2 | §118 Test EMC / concurrent / client commun / donneur d'ordre / fournisseur : balayage de toutes les tables, fichiers, URL directe, API, identifiant modifié | déployé | — | 41 contrôles, passés en local et en ligne (transaction annulée, 0 trace) |
@@ -80,10 +80,10 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | TRF-1 | §124 V1 : déclaration interne des restrictions de circulation (GPS, horaires, photos, documents, notifications) | envisagé | envisagé | V2 collectivités, V3 Waze / Google (intégrations officielles uniquement) |
 | CF-1 | §125 V1 : fiche base vie (équipements disponible / indisponible / non renseigné), GPS, liens de recherche cartographique | envisagé | envisagé | regroupé avec GPS-4, BV-1, BV-2 |
 | SA-1 | §126 V1 : fiche d'accès (entrées, véhicules, hauteurs, parkings, transports, statut autorisé / interdit / recommandé / sur autorisation) | envisagé | envisagé | regroupé avec GPS-4, BV-1 ; aucun suivi des trajets |
-| ID-1 | §127 Photo de profil facultative, initiales sinon | testé (local) | développé | migration 11, test `profile_photo.sql` ; **pas encore en ligne** |
-| ID-2 | §127 Accord explicite, daté, révocable ; usage extérieur (badges) : accord distinct, refusé par défaut | testé (local) | développé | `set_profile_photo`, `set_photo_privacy` |
-| ID-3 | §127 Visibilité choisie (moi / entreprise / chantiers), jamais publique, sans exception pour dirigeant ni admin | testé (local) | développé | `can_see_profile_photo` |
-| ID-4 | §127 Retrait immédiat ; ancien collègue sans accès ; fichier effaçable par la personne | testé (local) | développé | test |
+| ID-1 | §127 Photo de profil facultative, initiales sinon | déployé | développé | migration 11, test `profile_photo.sql` rejoué en ligne |
+| ID-2 | §127 Accord explicite, daté, révocable ; usage extérieur (badges) : accord distinct, refusé par défaut | déployé | développé | `set_profile_photo`, `set_photo_privacy` |
+| ID-3 | §127 Visibilité choisie (moi / entreprise / chantiers), jamais publique, sans exception pour dirigeant ni admin | déployé | développé | `can_see_profile_photo` |
+| ID-4 | §127 Retrait immédiat ; ancien collègue sans accès ; fichier effaçable par la personne | déployé | développé | test |
 | ID-5 | §127 Métadonnées (GPS) retirées | — | développé | réencodage dans le téléphone ; non vérifiable par le serveur |
 | ID-6 | §127 Affichage dans plannings, messages, interventions, organigrammes | envisagé | partiel | équipe et profil seulement pour l'instant |
 | ID-7 | §128 Inscription des salariés sans pièce d'identité, sécurité sociale, nationalité, domicile, salaire ni santé | testé (local) | déployé | aucune colonne de ce type (contrôlé par test) |
@@ -102,3 +102,10 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | DLV-1 | §131 Véhicules motorisés de livraison : âge strictement inférieur à 5 ans, alertes à 6 mois / 3 mois / 30 jours, plus de nouvelle mission à l'échéance (mission en cours non interrompue, compte du livreur jamais désactivé) | envisagé | envisagé | module WESHA DELIVERY (phase 3) ; examen juridique de proportionnalité avant ouverture |
 | DLV-2 | §131 Fiche véhicule, justificatifs privés (jamais montrés aux clients), contrôle humain (OCR ≠ validation), multi-véhicules, signalement de panne | envisagé | envisagé | idem |
 | DLV-3 | §132 Vélos, VAE, vélos cargo : aucune condition ni question d'âge, aucune expiration ; formulaire adapté à la catégorie | envisagé | envisagé | idem |
+| WX-1 | §133 V1 Météo par chantier (GPS), prévisions 4 jours sur les heures de chantier ; source, heure de mise à jour et incertitude affichées ; rien d'inventé | — | développé | `weatherCore.ts`, 11 tests ; interface non publiée |
+| WX-2 | §133 Niveaux internes : bleu « information », jaune « à surveiller » (repères généraux affichés comme tels) ; rouge jamais calculé, seulement par décision humaine | — | développé | idem |
+| WX-3 | §133 Alertes officielles : liens vers la vigilance Météo-France et Vigicrues | — | développé | intégration automatique : V2, avec la clé de l'API officielle |
+| WX-4 | §133 Source : Open-Meteo (modèles Météo-France, CC BY 4.0) — offre gratuite **non commerciale** | — | — | **avant commercialisation** : offre payante Open-Meteo ou API Météo-France (clé du compte WESHA) |
+| WX-5 | §133 Signalement « intempéries » par tout intervenant ; arrêt décidé et levé par un responsable ; intervention bloquée, équipes prévenues sans délai ; fin d'arrêt ne débloque jamais seule ; coût interne invisible des techniciens et des autres entreprises | déployé | développé | migration 13, test `weather_stops.sql` rejoué en ligne |
+| WX-6 | §133 Météo hors ligne : dernière prévision conservée 2 jours, avec son ancienneté | — | développé | coffre hors ligne |
+| WX-7 | §133 V2 : analyse par métier, J-7/J-3/J-1, planning, rapports CIBTP ; V3 : anémomètres, capteurs | envisagé | partiel | fonction `watchMilestone` prête |
