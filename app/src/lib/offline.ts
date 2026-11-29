@@ -34,7 +34,7 @@ const idbKV: KV = {
 
 // Clé AES générée sur l'appareil, non exportable, conservée par le navigateur
 let keyPromise: Promise<CryptoKey> | null = null;
-function deviceKey(): Promise<CryptoKey> {
+export function deviceKey(): Promise<CryptoKey> {
   keyPromise ??= (async () => {
     const existing = (await tx('keys', 'readonly', (s) => s.get('main'))) as CryptoKey | undefined;
     if (existing) return existing;

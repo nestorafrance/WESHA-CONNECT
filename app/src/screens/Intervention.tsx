@@ -8,6 +8,7 @@ import { useSession } from '../lib/session';
 import { humanError, must, rpc, supabase } from '../lib/supabase';
 import { Btn, Card, Empty, ErrorBox, Field, Loading, Pill, TopBar, toast, useLoad } from '../ui';
 import { PhotoCapture, PhotoGrid } from './Sites';
+import { SurveyLink } from './Survey';
 
 const EVENT_LABEL: Record<string, string> = {
   created: 'Création', updated: 'Modification', status: 'Statut', progress: 'Avancement', assigned: 'Affectation',
@@ -111,6 +112,7 @@ export function InterventionDetail({ id }: { id: string }) {
               <Btn onClick={() => run('set_intervention_status', { p_int: id, p_status: 'receptionne', p_note: note || null }, 'Réceptionnée')}>Réceptionner</Btn>
             )}
             <Btn kind="ghost" onClick={() => go(`/chantier/${i.site_id}?t=documents`)}>📐 Plans du chantier</Btn>
+            {canAct && i.kind === 'releve' && <SurveyLink interventionId={id} />}
             {canAct && <Btn kind="secondary" onClick={() => go(`/materiel/nouveau?int=${id}`)}>Demander du matériel</Btn>}
             {canAct && <Btn kind="danger" onClick={() => go(`/signaler?site=${i.site_id}&int=${id}`)}>Signaler un blocage</Btn>}
           </div>

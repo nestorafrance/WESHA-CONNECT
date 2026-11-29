@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v9 — ajout §133 ; migrations 1 à 13 en ligne). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v10 — lot L1 relevés, §134 à §137 ; migrations 1 à 13 en ligne, 14 écrite et testée en local, PAS encore en ligne). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -109,3 +109,14 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | WX-5 | §133 Signalement « intempéries » par tout intervenant ; arrêt décidé et levé par un responsable ; intervention bloquée, équipes prévenues sans délai ; fin d'arrêt ne débloque jamais seule ; coût interne invisible des techniciens et des autres entreprises | déployé | développé | migration 13, test `weather_stops.sql` rejoué en ligne |
 | WX-6 | §133 Météo hors ligne : dernière prévision conservée 2 jours, avec son ancienneté | — | développé | coffre hors ligne |
 | WX-7 | §133 V2 : analyse par métier, J-7/J-3/J-1, planning, rapports CIBTP ; V3 : anémomètres, capteurs | envisagé | partiel | fonction `watchMilestone` prête |
+| RL-1 | Phase 1 / §135 Relevé : ascenseur → niveau → porte (face A/B) ; contexte prérempli ; 3 grandes actions (photo du dessin, cotes, dessin libre) ; porte suivante | à appliquer | développé | migration 14 + `Survey.tsx` ; écran non encore essayé avec un vrai compte (migration 14 pas en ligne) |
+| RL-2 | Phase 1 Mesure brute jamais écrasée : relevés en ajout seul, versions, auteur, origine ; correction de position A/B seulement (+25 / 0 / −10) | à appliquer | développé | `surveys.sql` (31 contrôles), `ebrasement.test.ts` |
+| RL-3 | Phase 1 4 catégories (brut, client, validé, interne) ; paramètres internes jamais visibles des techniciens ; validation par le responsable seul | à appliquer | développé | idem |
+| RL-4 | Phase 1 §33 Tableau Profirst : 32 paramètres, REF puis ETAGE, seules les valeurs validées, virgule décimale | — | développé | CSV d'aide à la saisie ; **format d'import Profirst à confirmer par EMC** |
+| RL-5 | Relevés privés de l'entreprise : ni donneur d'ordre, ni client, ni concurrent, ni technicien non affecté, ni chargé d'affaires non attribué | à appliquer | développé | `surveys.sql` |
+| RL-6 | §135 Photo du dessin gardée en original (≤ 10 Mo) ; lecture automatique des cotes (OCR) **non disponible**, annoncée comme telle | — | partiel | OCR : plus tard, facultatif (§137) |
+| RL-7 | §136 Grands boutons, pictogramme + texte, jamais la couleur seule, lecture vocale des libellés, clavier numérique géant (décimale, négatif) | — | développé | essai avec de vrais techniciens : **à faire** |
+| RL-8 | §136/§137 Dictée vocale facultative : seul un nombre en chiffres est accepté, affiché puis confirmé par OK ; jamais deviné | — | développé | dépend du navigateur (service de reconnaissance de l'appareil) |
+| RL-9 | §137 Hors ligne : relevé d'abord enregistré sur le téléphone (chiffré), envoi automatique au retour du réseau, reprise, sans doublon ; un refus n'efface rien ; « envoyé » seulement après réponse du serveur | à appliquer | développé | `queue.test.ts` (7), `e2e_queue.py` (9, vrai Chrome, mode avion, réouverture) |
+| RL-10 | §137 Aucune fonction métier ne dépend de l'IA | — | respecté | aucune IA dans le lot L1 |
+| RL-11 | Schéma EMC des ébrasements (orientation A/B/C/Y, signe du décaissé) | — | en attente | **questions ouvertes à EMC** ; schéma neutre provisoire affiché comme tel |

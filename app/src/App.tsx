@@ -14,6 +14,7 @@ import { MaterialDetail, MaterialList, MaterialNew } from './screens/Material';
 import { BroadcastDetail, SiteDetail, SiteEdit, SiteForm, SitesList } from './screens/Sites';
 import { OfflineBanner, OfflinePage } from './screens/Offline';
 import { syncOffline } from './lib/offline';
+import { SurveyScreen } from './screens/Survey';
 
 function useUnread(enabled: boolean) {
   const [n, setN] = useState(0);
@@ -111,6 +112,7 @@ export default function App() {
     case 'intervention':
       screen = p1 === 'nouvelle' ? <InterventionNew siteId={r.query.get('site') ?? ''} /> : <InterventionDetail key={p1} id={p1} />;
       break;
+    case 'releve': screen = <SurveyScreen key={p1} interventionId={p1} />; break;
     case 'planning': screen = <Planning filter={r.query.get('f') ?? undefined} />; break;
     case 'signaler': screen = <ReportNew siteId={r.query.get('site') ?? undefined} interventionId={r.query.get('int') ?? undefined} />; break;
     case 'diffusion': screen = <BroadcastDetail id={p1} />; break;

@@ -19,6 +19,10 @@ export const supabase = createClient(url ?? 'https://invalid.supabase.co', key ?
 export const environment = (import.meta.env.VITE_WESHA_ENV as string | undefined) ?? 'local';
 
 const MESSAGES: Record<string, string> = {
+  EMPTY_SURVEY: 'Rien à enregistrer : saisissez au moins une cote, une photo ou un dessin.',
+  INVALID_FIELD: 'Cette cote n’est pas autorisée à cet endroit.',
+  INVALID_VALUE: 'Une cote doit être un nombre.',
+  'duplicate key': 'Cet élément existe déjà.',
   FORBIDDEN: 'Action non autorisée pour votre rôle.',
   NOT_AUTHENTICATED: 'Session expirée : reconnectez-vous.',
   ORG_EXISTS: 'Cette entreprise est déjà inscrite sur WESHA.',
