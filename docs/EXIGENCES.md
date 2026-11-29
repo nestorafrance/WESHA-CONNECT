@@ -122,4 +122,4 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | RL-12 | §9 Vue verticale : niveaux du haut vers le bas, état de chaque porte en texte (À relever, Sur le téléphone, Relevé, Validé) | — | développé | `e2e_survey.py` |
 | RL-13 | §66-67 Conflit : deux personnes, deux valeurs pour la même cote → les deux gardées, signalées au bureau, tranchées à la validation | — | développé | `ebrasement.test.ts`, `e2e_survey.py` |
 | RL-14 | §137 Préchargement : contexte des relevés des 3 prochains jours copié (chiffré) sur le téléphone | — | développé | `syncOffline` |
-| RL-11 | Schéma de H-Creation des ébrasements (orientation A/B/C/Y, signe du décaissé) | — | en attente | **questions ouvertes à H-Creation** ; schéma neutre provisoire affiché comme tel |
+| RL-11 | Schéma de H-Creation des ébrasements : fiches reçues le 29/11 (vue de dessus A+C gauche, B+Y droite, PL ; vue de face PL hauteur, G) appliquées à l’écran ; restent : point de vue gauche/droite, E droit/gauche vs E haut/bas, cote H, signe du décaissé | — | partiel | **questions ouvertes à H-Creation** ; schéma neutre provisoire affiché comme tel |

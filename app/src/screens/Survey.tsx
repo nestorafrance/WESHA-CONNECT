@@ -262,7 +262,11 @@ function CotesEntry({ onSave, onCancel }: { onSave: (vals: Record<string, number
   return (
     <Card>
       <h3>🔢 Mes cotes <small>(en mm)</small></h3>
-      <p className="hint">Schéma provisoire : il sera remplacé par le schéma de H-Creation. Touchez une case.</p>
+      <p className="hint">Vue de dessus</p>
+      <PlanSchema vals={vals} current={cur} onPick={(k) => { setCur(k); setTyped(vals[k] != null ? String(vals[k]).replace('.', ',') : ''); }} />
+      <p className="hint">Vue de face</p>
+      <FaceSchema vals={vals} current={cur} onPick={(k) => { setCur(k); setTyped(vals[k] != null ? String(vals[k]).replace('.', ',') : ''); }} />
+      <p className="hint">Touchez une zone du schéma, ou une case ci-dessous.</p>
       <div className="cote-grid" role="list">
         {RAW_FIELDS.map((k) => (
           <button key={k} role="listitem" className={`cote ${cur === k ? 'on' : ''} ${vals[k] == null ? 'empty' : 'full'}`}
@@ -307,6 +311,61 @@ function CotesEntry({ onSave, onCancel }: { onSave: (vals: Record<string, number
     </Card>
   );
 }
+/**
+ * Schéma vu de dessus, d'après la fiche de relevé de H-Creation (29/11) :
+ * montant A à gauche avec son retour C, montant B à droite avec son retour Y,
+ * PL entre les deux, zone de fixation de 30 mm (15 + 15) sur chaque montant.
+ */
+function PlanSchema({ vals, current, onPick }: { vals: Values; current: string | null; onPick: (k: string) => void }) {
+  const v = (k: string) => (vals[k] != null ? String(vals[k]).replace('.', ',') : '—');
+  const zone = (k: string, x: number, y: number, w: number, h: number, label: string) => {
+    const on = current === k || current === k.replace('_HAUT', '_BAS');
+    return (
+      <g role="button" tabIndex={0} aria-label={`${label} : ${v(k)}`} onClick={() => onPick(k)} onKeyDown={(e) => e.key === 'Enter' && onPick(k)} style={{ cursor: 'pointer' }}>
+        <rect x={x} y={y} width={w} height={h} rx={8} fill={on ? '#FFC400' : '#fff'} stroke="#171717" strokeWidth={on ? 3 : 1.5} strokeDasharray={vals[k] == null ? '5 4' : undefined} />
+        <text x={x + w / 2} y={y + h / 2 - 2} textAnchor="middle" fontSize="18" fontWeight="700" fill="#171717">{label}</text>
+        <text x={x + w / 2} y={y + h / 2 + 16} textAnchor="middle" fontSize="13" fill="#171717">{k.endsWith('_HAUT') ? `${v(k)} / ${v(k.replace('_HAUT', '_BAS'))}` : v(k)}</text>
+      </g>
+    );
+  };
+  return (
+    <svg viewBox="0 0 360 200" className="plan-schema" role="group" aria-label="Schéma de l'ébrasement vu de dessus">
+      {/* montant A (gauche) et son retour C */}
+      <path d="M 40 150 L 110 150 L 110 70 L 80 70" fill="none" stroke="#171717" strokeWidth="4" />
+      <path d="M 40 120 L 40 150" fill="none" stroke="#171717" strokeWidth="4" />
+      {/* montant B (droite) et son retour Y */}
+      <path d="M 320 150 L 250 150 L 250 70 L 280 70" fill="none" stroke="#171717" strokeWidth="4" />
+      <path d="M 320 120 L 320 150" fill="none" stroke="#171717" strokeWidth="4" />
+      <line x1="110" y1="30" x2="250" y2="30" stroke="#171717" strokeWidth="1.5" markerStart="url(#fl)" markerEnd="url(#fl)" />
+      <defs><marker id="fl" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#171717" /></marker></defs>
+      <text x="44" y="185" fontSize="13" fill="#555">C (client)</text>
+      <text x="262" y="185" fontSize="13" fill="#555">Y (client)</text>
+      {zone('A_HAUT', 44, 78, 62, 58, 'A')}
+      {zone('B_HAUT', 254, 78, 62, 58, 'B')}
+      {zone('PL_LARG', 140, 8, 80, 44, 'PL')}
+    </svg>
+  );
+}
+
+/** Vue de face, d'après la seconde fiche de H-Creation : PL = hauteur libre sous le linteau, depuis le sol fini ; G au-dessus (choix du client). */
+function FaceSchema({ vals, current, onPick }: { vals: Values; current: string | null; onPick: (k: string) => void }) {
+  const on = current === 'PL_HAUT';
+  const v = vals.PL_HAUT != null ? String(vals.PL_HAUT).replace('.', ',') : '—';
+  return (
+    <svg viewBox="0 0 360 170" className="plan-schema" role="group" aria-label="Schéma vu de face : passage libre en hauteur">
+      <rect x="40" y="148" width="280" height="12" fill="#d6d3cd" />
+      <text x="44" y="143" fontSize="12" fill="#555">Sol fini</text>
+      <path d="M 120 40 L 240 40 L 240 62 L 120 62 Z" fill="none" stroke="#171717" strokeWidth="3" />
+      <text x="250" y="56" fontSize="13" fill="#555">G (client)</text>
+      <g role="button" tabIndex={0} aria-label={`Passage libre hauteur : ${v}`} onClick={() => onPick('PL_HAUT')} onKeyDown={(e) => e.key === 'Enter' && onPick('PL_HAUT')} style={{ cursor: 'pointer' }}>
+        <rect x="130" y="68" width="100" height="60" rx={8} fill={on ? '#FFC400' : '#fff'} stroke="#171717" strokeWidth={on ? 3 : 1.5} strokeDasharray={vals.PL_HAUT == null ? '5 4' : undefined} />
+        <text x="180" y="94" textAnchor="middle" fontSize="16" fontWeight="700" fill="#171717">PL hauteur</text>
+        <text x="180" y="114" textAnchor="middle" fontSize="14" fill="#171717">{v}</text>
+      </g>
+    </svg>
+  );
+}
+
 interface SpeechRec {
   lang: string; interimResults: boolean; maxAlternatives: number; start: () => void;
   onresult: (e: { results: { 0: { 0: { transcript: string } } } }) => void; onerror: () => void;

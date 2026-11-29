@@ -406,3 +406,4 @@ table.prep th, table.prep td { padding: 6px 4px; border-bottom: 1px solid #e5e7e
 .assist-toggle { display: flex; gap: 10px; align-items: center; min-height: 48px; font-size: 16px; margin: 8px 0; }
 .door-state { font-weight: 600; }
 .door-state.valide { color: var(--vert); }
+.plan-schema { width: 100%; max-width: 420px; display: block; margin: 4px auto 8px; background: #fff; border-radius: 12px; border: 1px solid var(--bord); }

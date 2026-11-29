@@ -152,7 +152,11 @@ export function toCsv(sheet: ProfirstSheet, sep = ';'): string {
 // versions, lecture d'une dictée. Toujours sans rien inventer.
 // ---------------------------------------------------------------------
 
-/** Libellés courts et neutres. L'orientation réelle de A / B (gauche, droite) n'est pas encore confirmée par H-Creation. */
+/**
+ * Libellés courts. D'après la fiche de relevé de H-Creation (vue de dessus) :
+ * A = montant gauche (retour C), B = montant droit (retour Y), PL entre les deux.
+ * « Gauche » s'entend sur le schéma ; le point de vue (palier ou gaine) reste à confirmer.
+ */
 export const FIELD_LABEL: Record<string, string> = {
   A_HAUT: 'A haut', A_BAS: 'A bas', B_HAUT: 'B haut', B_BAS: 'B bas',
   D_HAUT: 'D haut', D_BAS: 'D bas', E_HAUT: 'E haut', E_BAS: 'E bas',
