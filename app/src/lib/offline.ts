@@ -52,7 +52,7 @@ export interface OfflineSite {
   latitude: number | null; longitude: number | null; access_notes: string | null; parking_notes: string | null;
   delivery_notes: string | null; hours: string | null; amenities: string | null; safety_notes: string | null; contacts: string | null;
 }
-export interface OfflineMission { id: string; title: string; site_id: string; date: string | null; start_time: string | null; status: string }
+export interface OfflineMission { id: string; title: string; site_id: string; date: string | null; start_time: string | null; status: string; kind?: string }
 
 const SITE_COLS = 'id, name, address, postal_code, city, latitude, longitude, access_notes, parking_notes, delivery_notes, hours, amenities, safety_notes, contacts';
 
@@ -72,7 +72,7 @@ export async function syncOffline(userId: string, force = false): Promise<void> 
       .gte('date_planned', today).lte('date_planned', until).not('status', 'in', '(termine,receptionne)').limit(30);
     if (ints.error) return;
     const missions: OfflineMission[] = (ints.data ?? []).map((i) => ({
-      id: i.id, title: i.title, site_id: i.site_id, date: i.date_confirmed ?? i.date_planned, start_time: i.start_time, status: i.status,
+      id: i.id, title: i.title, site_id: i.site_id, date: i.date_confirmed ?? i.date_planned, start_time: i.start_time, status: i.status, kind: i.kind,
     }));
     const siteIds = [...new Set(missions.map((m) => m.site_id))];
     const sites = siteIds.length ? await supabase.from('sites').select(SITE_COLS).in('id', siteIds) : { data: [], error: null };

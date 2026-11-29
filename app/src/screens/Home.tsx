@@ -1,6 +1,6 @@
 import { type Intervention, INT_SELECT, type Site, SITE_SELECT } from '../lib/data';
 import {
-  addDays, dayLabel, frDateTime, frTime, GO_LABEL, GO_TONE, isoDay, KIND_LABEL, mapLinks, PROFILE_HINT, PROFILE_LABEL,
+  addDays, dayLabel, frDateTime, frTime, GO_LABEL, GO_TONE, isoDay, KIND_LABEL, mapLinks, PROFILE_LABEL,
   type ProfileKey, STATUS_LABEL, STATUS_TONE,
 } from '../lib/format';
 import { useHomeProfile } from '../lib/profile';
@@ -8,6 +8,7 @@ import { go } from '../lib/router';
 import { useSession } from '../lib/session';
 import { must, supabase } from '../lib/supabase';
 import { Card, Empty, ErrorBox, Loading, Pill, TopBar, useLoad } from '../ui';
+import { TechHome } from './TechHome';
 
 export function InterventionRow({ i, showSite = true }: { i: Intervention; showSite?: boolean }) {
   const d = i.date_confirmed ?? i.date_planned;
@@ -39,7 +40,6 @@ function Hello({ profile }: { profile: ProfileKey }) {
         <p className="hero-org">{s.current?.organizations.legal_name}</p>
       </div>
       <span className={`role-badge role-${profile}`}>{PROFILE_LABEL[profile]}</span>
-      <p className="hero-hint">{PROFILE_HINT[profile]}</p>
     </div>
   );
 }
@@ -58,6 +58,7 @@ export function Home() {
   const profile = useHomeProfile();
   if (!profile) return <div className="page"><TopBar title="Accueil" /><Loading /></div>;
   if (profile === 'client' || profile === 'fournisseur') return <PartnerHome profile={profile} />;
+  if (profile === 'technicien') return <TechHome />;
   return <WorkHome profile={profile} />;
 }
 
@@ -115,14 +116,21 @@ function WorkHome({ profile }: { profile: ProfileKey }) {
       {data.loading && !data.data && <Loading />}
 
       {chef ? (
-        <div className="tiles">
-          <Tile icon="✅" label="GO à décider" tone={goToDecide.length ? 't-yellow' : ''} count={goToDecide.length} onClick={() => go('/planning?f=go')} />
-          <Tile icon="⛔" label="Bloquées" tone={blocked.length ? 't-red' : ''} count={blocked.length} onClick={() => go('/planning?f=bloque')} />
-          <Tile icon="🔎" label="À vérifier" tone={toVerify.length ? 't-yellow' : ''} count={toVerify.length} onClick={() => go('/planning')} />
-          <Tile icon="⚠️" label="Signalements" count={data.data?.reports} onClick={() => go('/chantiers')} />
-          <Tile icon="📦" label="Matériel à valider" tone={data.data?.material ? 't-yellow' : ''} count={data.data?.material} onClick={() => go('/materiel')} />
-          <Tile icon="➕" label="Nouveau chantier" tone="t-dark" onClick={() => go('/chantier/nouveau')} />
-        </div>
+        <Card>
+          <h3>À traiter</h3>
+          {[
+            ['✅', 'GO à décider', goToDecide.length, '/planning?f=go'],
+            ['⛔', 'Interventions bloquées', blocked.length, '/planning?f=bloque'],
+            ['🔎', 'Travaux à vérifier', toVerify.length, '/planning'],
+            ['⚠️', 'Signalements ouverts', data.data?.reports ?? 0, '/chantiers'],
+            ['📦', 'Matériel à valider', data.data?.material ?? 0, '/materiel'],
+          ].filter((x) => (x[2] as number) > 0).map(([ico, label, n, to]) => (
+            <button key={label as string} className="todo-line" onClick={() => go(to as string)}>
+              <span aria-hidden>{ico}</span><span>{label}</span><b>{n}</b><span aria-hidden>›</span>
+            </button>
+          ))}
+          {!goToDecide.length && !blocked.length && !toVerify.length && !data.data?.reports && !data.data?.material && <p className="muted">✔ Rien à traiter.</p>}
+        </Card>
       ) : secretary ? (
         <div className="tiles">
           <Tile icon="📅" label="Planning" onClick={() => go('/planning')} />
@@ -140,32 +148,15 @@ function WorkHome({ profile }: { profile: ProfileKey }) {
         </div>
       )}
 
-      {goToDecide.length > 0 && (
-        <Card className="banner-warn">
-          <h3>GO à décider</h3>
-          {goToDecide.map((i) => <InterventionRow key={i.id} i={i} />)}
-        </Card>
-      )}
-      {toVerify.length > 0 && (
-        <Card>
-          <h3>Travaux à vérifier</h3>
-          {toVerify.map((i) => <InterventionRow key={i.id} i={i} />)}
-        </Card>
-      )}
       <Card className={todayList.length ? 'today' : ''}>
         <h3>Aujourd’hui</h3>
         {todayList.length ? todayList.map((i) => <InterventionRow key={i.id} i={i} />) : <Empty>Aucune intervention aujourd’hui.</Empty>}
       </Card>
-      <Card>
-        <h3>Les 14 prochains jours</h3>
-        {upcoming.length ? upcoming.map((i) => <InterventionRow key={i.id} i={i} />) : <Empty>Rien de planifié.</Empty>}
-      </Card>
-      {blocked.length > 0 && (
-        <Card className="banner-safety">
-          <h3>Bloquées</h3>
-          {blocked.map((i) => <InterventionRow key={i.id} i={i} />)}
-        </Card>
-      )}
+      <div className="tech-actions">
+        <button className="t-btn" onClick={() => go('/planning')}><span aria-hidden>📅</span>Planning{upcoming.length ? ` (${upcoming.length})` : ''}</button>
+        <button className="t-btn" onClick={() => go('/chantiers')}><span aria-hidden>🏗️</span>Chantiers</button>
+        {chef && <button className="t-btn" onClick={() => go('/chantier/nouveau')}><span aria-hidden>➕</span>Nouveau chantier</button>}
+      </div>
     </div>
   );
 }
