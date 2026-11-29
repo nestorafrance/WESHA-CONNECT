@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  check, CLIENT_FIELDS, EMC_DEFAULTS, FIELD_LABEL, INTERNAL_FIELDS, mergeLatest, nextField, parseSpokenNumber, parseTyped,
+  check, CLIENT_FIELDS, HCREATION_DEFAULTS, FIELD_LABEL, INTERNAL_FIELDS, mergeLatest, nextField, parseSpokenNumber, parseTyped,
   POSITION_LABEL, prepare, profirstSheet, RAW_FIELDS, toCsvMany, type EntryLike, type Position, type Values,
 } from '../lib/ebrasementCore';
 import { vault } from '../lib/offline';
@@ -277,7 +277,7 @@ function CotesEntry({ onSave, onCancel }: { onSave: (vals: Record<string, number
   return (
     <Card>
       <h3>🔢 Mes cotes <small>(en mm)</small></h3>
-      <p className="hint">Schéma provisoire : il sera remplacé par le schéma EMC. Touchez une case.</p>
+      <p className="hint">Schéma provisoire : il sera remplacé par le schéma de H-Creation. Touchez une case.</p>
       <div className="cote-grid" role="list">
         {RAW_FIELDS.map((k) => (
           <button key={k} role="listitem" className={`cote ${cur === k ? 'on' : ''} ${vals[k] == null ? 'empty' : 'full'}`}
@@ -471,8 +471,8 @@ function NumRow({ k, form, set, placeholder }: { k: string; form: Record<string,
 function OfficePanel({ ctx, accessId, onBack }: { ctx: Ctx; accessId: string; onBack: () => void }) {
   const { rows, err, reload } = useEntries(accessId);
   const merged = useMemo(() => mergeLatest(rows ?? []), [rows]);
-  const prepared = useMemo(() => prepare(merged.brut, merged.client, merged.interne, merged.valide, merged.position, EMC_DEFAULTS), [merged]);
-  const flags = useMemo(() => check(merged.brut, merged.client, merged.position, EMC_DEFAULTS), [merged]);
+  const prepared = useMemo(() => prepare(merged.brut, merged.client, merged.interne, merged.valide, merged.position, HCREATION_DEFAULTS), [merged]);
+  const flags = useMemo(() => check(merged.brut, merged.client, merged.position, HCREATION_DEFAULTS), [merged]);
   const [client, setClient] = useState<Record<string, string>>({});
   const [internal, setInternal] = useState<Record<string, string>>({});
   const [valid, setValid] = useState<Record<string, string>>({});
@@ -514,7 +514,7 @@ function OfficePanel({ ctx, accessId, onBack }: { ctx: Ctx; accessId: string; on
     <>
       <Card>
         <h3>🗂️ Préparation</h3>
-        <p>Position : <b>{merged.position ? POSITION_LABEL[merged.position] : 'non renseignée'}</b> · corrections EMC : saillie +25, à ras 0, retrait −10 (A et B seulement).</p>
+        <p>Position : <b>{merged.position ? POSITION_LABEL[merged.position] : 'non renseignée'}</b> · corrections de H-Creation : saillie +25, à ras 0, retrait −10 (A et B seulement).</p>
         {flags.length > 0 && <ul className="flags">{flags.map((f, n) => (
           <li key={n}>{f.level === 'manquant' ? '○ Manquant' : f.level === 'vigilance' ? '⚠️ Vigilance' : '❓ À vérifier'} — {f.message}</li>
         ))}</ul>}
@@ -552,7 +552,7 @@ function OfficePanel({ ctx, accessId, onBack }: { ctx: Ctx; accessId: string; on
       </Card>
       <Card>
         <h3>Fichier Profirst</h3>
-        <p className="hint">Tableau dans l’ordre des 32 paramètres (REF puis ETAGE). Format d’import Profirst à confirmer avec EMC : c’est une aide à la saisie, pas un import direct.</p>
+        <p className="hint">Tableau dans l’ordre des 32 paramètres (REF puis ETAGE). Format d’import Profirst à confirmer avec H-Creation : c’est une aide à la saisie, pas un import direct.</p>
         <Btn kind="secondary" onClick={exportCsv}>⬇️ Télécharger le tableau de cet ascenseur</Btn>
       </Card>
       <ErrorBox error={err ?? e2} />

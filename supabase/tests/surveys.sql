@@ -32,14 +32,14 @@ create function pg_temp.id(p_k text) returns uuid language sql as $$ select v::u
 grant execute on all functions in schema pg_temp to public;
 
 insert into auth.users (id, email) values
-  ('a1400000-0000-4000-8000-000000000001', 'dirigeant@emc.test'),
-  ('a1400000-0000-4000-8000-000000000002', 'tech@emc.test'),
-  ('a1400000-0000-4000-8000-000000000003', 'ca-autre@emc.test'),     -- chargé d'affaires non attribué
-  ('a1400000-0000-4000-8000-000000000004', 'tech-autre@emc.test'),   -- technicien non affecté
+  ('a1400000-0000-4000-8000-000000000001', 'dirigeant@hcreation.test'),
+  ('a1400000-0000-4000-8000-000000000002', 'tech@hcreation.test'),
+  ('a1400000-0000-4000-8000-000000000003', 'ca-autre@hcreation.test'),     -- chargé d'affaires non attribué
+  ('a1400000-0000-4000-8000-000000000004', 'tech-autre@hcreation.test'),   -- technicien non affecté
   ('b1400000-0000-4000-8000-000000000001', 'chef@ascensoriste.test'), -- donneur d'ordre
   ('c1400000-0000-4000-8000-000000000001', 'chef@concurrent.test');
 insert into public.organizations (id, siren, legal_name, verification, verified_at, created_by) values
-  ('0a140000-0000-4000-8000-00000000000a', '714111111', 'EMC', 'verified', now(), 'a1400000-0000-4000-8000-000000000001'),
+  ('0a140000-0000-4000-8000-00000000000a', '714111111', 'H-Creation', 'verified', now(), 'a1400000-0000-4000-8000-000000000001'),
   ('0b140000-0000-4000-8000-00000000000b', '714111112', 'Ascensoriste', 'verified', now(), 'b1400000-0000-4000-8000-000000000001'),
   ('0c140000-0000-4000-8000-00000000000c', '714111113', 'Concurrent', 'verified', now(), 'c1400000-0000-4000-8000-000000000001');
 insert into public.memberships (id, organization_id, user_id, role) values
@@ -79,7 +79,7 @@ reset role;
 select pg_temp.login('b1400000-0000-4000-8000-000000000001');
 set local role authenticated;
 select pg_temp.fails(format($q$select public.create_survey_structure(%L, '0a140000-0000-4000-8000-00000000000a', 'ASC9')$q$, pg_temp.id('S')),
-  'FORBIDDEN', 'le donneur d''ordre ne crée pas d''ouvrage pour EMC');
+  'FORBIDDEN', 'le donneur d''ordre ne crée pas d''ouvrage pour H-Creation');
 reset role;
 
 -- ===== Saisie terrain par le technicien affecté =========================
@@ -156,7 +156,7 @@ reset role;
 select pg_temp.login('b1400000-0000-4000-8000-000000000001');
 set local role authenticated;
 select pg_temp.ok((select count(*) from public.survey_structures) = 0 and (select count(*) from public.survey_entries) = 0,
-  'le donneur d''ordre ne voit pas les relevés internes d''EMC');
+  'le donneur d''ordre ne voit pas les relevés internes de H-Creation');
 select pg_temp.ok((select count(*) from storage.objects where bucket_id = 'survey-media') = 0, 'ni la photo du dessin');
 reset role;
 select pg_temp.login('c1400000-0000-4000-8000-000000000001');

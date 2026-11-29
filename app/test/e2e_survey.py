@@ -10,7 +10,7 @@ UID, ORG, SITE, INT = "a1400000-0000-4000-8000-000000000002", "0a140000-0000-400
 DATA = {
   "profiles": {"id": UID, "first_name": "Karim", "last_name": "Test", "phone": None, "avail_from": "07:00", "avail_to": "17:00"},
   "memberships": [{"id": "m1", "organization_id": ORG, "role": "technician", "job_title": None,
-                   "organizations": {"id": ORG, "legal_name": "EMC (simulé)", "siren": "714111111", "naf_code": None, "verification": "verified", "is_demo": True}}],
+                   "organizations": {"id": ORG, "legal_name": "H-Creation (simulé)", "siren": "714111111", "naf_code": None, "verification": "verified", "is_demo": True}}],
   "interventions": {"id": INT, "title": "Relevé ASC1", "organization_id": ORG, "site_id": SITE},
   "sites": {"name": "Résidence Les Tilleuls"},
   "survey_structures": [{"id": "st1", "label": "ASC1"}],
@@ -48,7 +48,7 @@ async def main():
         page = await ctx.new_page()
         await page.goto(BASE)
         sess = {"access_token": "simule", "refresh_token": "simule", "token_type": "bearer", "expires_in": 3600,
-                "expires_at": int(time.time()) + 3600, "user": {"id": UID, "email": "tech@emc.test", "aud": "authenticated", "role": "authenticated"}}
+                "expires_at": int(time.time()) + 3600, "user": {"id": UID, "email": "tech@hcreation.test", "aud": "authenticated", "role": "authenticated"}}
         await page.evaluate("s => localStorage.setItem('wesha-auth', JSON.stringify(s))", sess)
         await page.goto(BASE + f"#/releve/{INT}")
         await page.reload()

@@ -1,7 +1,7 @@
 // Tests du moteur de relevé d'ébrasements (cahier Phase 1 §14-25, §33) — node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepare, check, profirstSheet, toCsv, EMC_DEFAULTS, PROFIRST_ORDER, type Values } from '../src/lib/ebrasementCore.ts';
+import { prepare, check, profirstSheet, toCsv, HCREATION_DEFAULTS, PROFIRST_ORDER, type Values } from '../src/lib/ebrasementCore.ts';
 
 const RAW: Values = { A_HAUT: 120, A_BAS: 118, B_HAUT: 95, B_BAS: 96, D_HAUT: 30, D_BAS: 30, E_HAUT: 30, E_BAS: 30, PL_HAUT: 2100, PL_LARG: 900, DECAISSE: -3 };
 const CLIENT: Values = { C_HAUT: 58, C_BAS: 58, Y_HAUT: 200, Y_BAS: 200, G: 200 };
@@ -45,7 +45,7 @@ test('sans position, A et B ne sont pas préparés (rien d’inventé)', () => {
 });
 
 test('corrections modifiables par chantier', () => {
-  const s = { ...EMC_DEFAULTS, corrections: { saillie: 20, ras: 0, retrait: -15 } };
+  const s = { ...HCREATION_DEFAULTS, corrections: { saillie: 20, ras: 0, retrait: -15 } };
   assert.equal(get(prepare(RAW, CLIENT, {}, {}, 'saillie', s), 'A_HAUT').computed, 140);
 });
 
@@ -53,7 +53,7 @@ test('F proposé = PL_HAUT + G (2100 + 200 = 2300), seulement si activé, jamais
   const p = prepare(RAW, CLIENT, {}, {}, 'ras');
   assert.equal(get(p, 'F').computed, 2300);
   assert.equal(get(p, 'F').validated, null);
-  const off = prepare(RAW, CLIENT, {}, {}, 'ras', { ...EMC_DEFAULTS, proposeFFromPlAndG: false });
+  const off = prepare(RAW, CLIENT, {}, {}, 'ras', { ...HCREATION_DEFAULTS, proposeFFromPlAndG: false });
   assert.equal(get(off, 'F').computed, null);
 });
 

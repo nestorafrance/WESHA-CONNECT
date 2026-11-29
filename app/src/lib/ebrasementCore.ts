@@ -33,14 +33,14 @@ export const PROFIRST_ORDER = ['REF', 'ETAGE', 'A_HAUT', 'A_BAS', 'B_HAUT', 'B_B
 
 export type Values = Partial<Record<string, number | null>>;
 
-/** Réglages de l'entreprise, modifiables par chantier. Valeurs d'EMC par défaut. */
+/** Réglages de l'entreprise, modifiables par chantier. Valeurs de H-Creation par défaut. */
 export interface Settings {
   corrections: Record<Position, number>;   // mm
   fixingPreferenceMm: number;              // préférence D / E (pas une règle)
   highLowToleranceMm: number;              // écart haut / bas qui déclenche une vérification
   proposeFFromPlAndG: boolean;             // F = PL_HAUT + G proposé, à valider
 }
-export const EMC_DEFAULTS: Settings = {
+export const HCREATION_DEFAULTS: Settings = {
   corrections: { saillie: 25, ras: 0, retrait: -10 },
   fixingPreferenceMm: 30,
   highLowToleranceMm: 10,
@@ -64,7 +64,7 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Prépare toutes les valeurs, sans jamais toucher aux mesures brutes. */
 export function prepare(raw: Values, client: Values, internal: Values, validated: Values,
-  position: Position | null, s: Settings = EMC_DEFAULTS): PreparedValue[] {
+  position: Position | null, s: Settings = HCREATION_DEFAULTS): PreparedValue[] {
   const out: PreparedValue[] = [];
   for (const p of RAW_FIELDS) {
     const r = isNum(raw[p]) ? raw[p]! : null;
@@ -90,7 +90,7 @@ export function prepare(raw: Values, client: Values, internal: Values, validated
 }
 
 /** Contrôles : signale, ne corrige jamais. */
-export function check(raw: Values, _client: Values, position: Position | null, s: Settings = EMC_DEFAULTS): Flag[] {
+export function check(raw: Values, _client: Values, position: Position | null, s: Settings = HCREATION_DEFAULTS): Flag[] {
   const f: Flag[] = [];
   for (const p of ['A_HAUT', 'A_BAS', 'B_HAUT', 'B_BAS', 'PL_HAUT', 'PL_LARG'] as const) {
     if (!isNum(raw[p])) f.push({ param: p, level: 'manquant', message: `${p} n’est pas relevé` });
@@ -126,7 +126,7 @@ export interface ProfirstSheet { header: string[]; row: string[]; missing: strin
  * Fiche de paramètres Profirst, dans l'ordre exact du §33.
  * Seules les valeurs VALIDÉES sont reprises ; les autres restent vides et
  * sont listées comme manquantes. Le format de l'import Profirst n'est pas
- * connu : ce CSV est une aide à la saisie, à confirmer avec EMC.
+ * connu : ce CSV est une aide à la saisie, à confirmer avec H-Creation.
  */
 export function profirstSheet(ref: string, etage: string, prepared: PreparedValue[], decimal: ',' | '.' = ','): ProfirstSheet {
   const byParam = new Map(prepared.map((p) => [p.param, p]));
@@ -152,7 +152,7 @@ export function toCsv(sheet: ProfirstSheet, sep = ';'): string {
 // versions, lecture d'une dictée. Toujours sans rien inventer.
 // ---------------------------------------------------------------------
 
-/** Libellés courts et neutres. L'orientation réelle de A / B (gauche, droite) n'est pas encore confirmée par EMC. */
+/** Libellés courts et neutres. L'orientation réelle de A / B (gauche, droite) n'est pas encore confirmée par H-Creation. */
 export const FIELD_LABEL: Record<string, string> = {
   A_HAUT: 'A haut', A_BAS: 'A bas', B_HAUT: 'B haut', B_BAS: 'B bas',
   D_HAUT: 'D haut', D_BAS: 'D bas', E_HAUT: 'E haut', E_BAS: 'E bas',
