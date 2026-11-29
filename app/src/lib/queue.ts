@@ -77,10 +77,14 @@ export async function enqueueSurvey(userId: string, p: Omit<SurveyPayload, 'hasB
 }
 
 let running: Promise<unknown> | null = null;
+let again = false;
 export function flushQueue(userId: string): Promise<unknown> {
   if (!navigator.onLine) return Promise.resolve();
-  running ??= (async () => {
+  if (running) { again = true; return running; }   // un relevé ajouté pendant un envoi part juste après
+  running = (async () => {
     try {
+     do {
+      again = false;
       const items = await listQueue();
       await processQueue(items, userId, {
         save: saveItem,
@@ -104,6 +108,7 @@ export function flushQueue(userId: string): Promise<unknown> {
           return data as string;
         },
       });
+     } while (again && navigator.onLine);
     } finally { running = null; }
   })();
   return running;

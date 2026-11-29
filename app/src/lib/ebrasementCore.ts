@@ -264,3 +264,37 @@ export function doorState(categories: string[], pendingOnPhone: boolean): DoorSt
   if (pendingOnPhone) return 'sur_telephone';
   return 'a_relever';
 }
+
+// ---------------------------------------------------------------------
+// Tableau de relevé (une ligne par porte, comme la fiche papier)
+// ---------------------------------------------------------------------
+
+/** Colonnes du tableau, dans l'ordre de la fiche de relevé. */
+export const TABLE_COLUMNS = ['A_HAUT', 'A_BAS', 'B_HAUT', 'B_BAS', 'D_HAUT', 'D_BAS', 'E_HAUT', 'E_BAS', 'PL_HAUT', 'PL_LARG', 'DECAISSE'] as const;
+export const COLUMN_SHORT: Record<string, string> = {
+  A_HAUT: 'A haut', A_BAS: 'A bas', B_HAUT: 'B haut', B_BAS: 'B bas', D_HAUT: 'D haut', D_BAS: 'D bas',
+  E_HAUT: 'E haut', E_BAS: 'E bas', PL_HAUT: 'PL haut', PL_LARG: 'PL larg.', DECAISSE: 'Décaissé',
+};
+
+export type RowEdits = Record<string, Record<string, string>>; // accès → cote → texte saisi
+
+/**
+ * Ce qu'il faut envoyer : pour chaque porte, seulement les cotes saisies ou
+ * changées (texte valide et différent de la valeur actuelle). Les cases vides
+ * ne sont jamais envoyées : rien n'est effacé, rien n'est inventé.
+ */
+export function rowsToSend(current: Record<string, Values>, edits: RowEdits): { access: string; vals: Record<string, number>; invalid: string[] }[] {
+  const out: { access: string; vals: Record<string, number>; invalid: string[] }[] = [];
+  for (const [access, cells] of Object.entries(edits)) {
+    const vals: Record<string, number> = {};
+    const invalid: string[] = [];
+    for (const [k, txt] of Object.entries(cells)) {
+      if (!txt.trim()) continue;
+      const n = parseTyped(txt);
+      if (n == null) { invalid.push(k); continue; }
+      if (current[access]?.[k] !== n) vals[k] = n;
+    }
+    if (Object.keys(vals).length || invalid.length) out.push({ access, vals, invalid });
+  }
+  return out;
+}

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  check, CLIENT_FIELDS, conflicts, DOOR_STATE_LABEL, doorState, HCREATION_DEFAULTS, FIELD_LABEL, INTERNAL_FIELDS, mergeLatest, nextField, parseSpokenNumber, parseTyped,
+  check, CLIENT_FIELDS, COLUMN_SHORT, rowsToSend, TABLE_COLUMNS, type RowEdits, conflicts, DOOR_STATE_LABEL, doorState, HCREATION_DEFAULTS, FIELD_LABEL, INTERNAL_FIELDS, mergeLatest, nextField, parseSpokenNumber, parseTyped,
   POSITION_LABEL, prepare, profirstSheet, RAW_FIELDS, toCsvMany, type EntryLike, type Position, type Values,
 } from '../lib/ebrasementCore';
 import { loadSurveyContext as loadCtx, type SurveyCtx as Ctx } from '../lib/surveyData';
+import { vault } from '../lib/offline';
 import { freshnessLabel } from '../lib/offlineCore';
 import { enqueueSurvey, localPhotoUrl, useQueue } from '../lib/queue';
 import { QUEUE_ICON, QUEUE_LABEL, type QueueItem } from '../lib/queueCore';
@@ -85,7 +86,13 @@ export function SurveyScreen({ interventionId }: { interventionId: string }) {
       {pending.length > 0 && <QueueSummary items={pending} />}
 
       {!access && (
-        <AccessPicker ctx={ctx} canOffice={canOffice} queue={queue} onPick={(id) => { setAccessId(id); setMode('choix'); }} onChanged={reload} />
+        <SurveyTable ctx={ctx} uid={uid} queue={queue} onDetail={(id) => { setAccessId(id); setMode('choix'); }} />
+      )}
+      {!access && (
+        <details className="more">
+          <summary>Ajouter un niveau ou un ascenseur, photo ou dessin d'une porte</summary>
+          <AccessPicker ctx={ctx} canOffice={canOffice} queue={queue} onPick={(id) => { setAccessId(id); setMode('choix'); }} onChanged={reload} />
+        </details>
       )}
 
       {access && mode === 'choix' && (
@@ -97,7 +104,7 @@ export function SurveyScreen({ interventionId }: { interventionId: string }) {
           </div>
           <AccessHistory accessId={access.id} queue={queue} canOffice={canOffice} />
           <div className="row2">
-            <Btn kind="secondary" onClick={() => setAccessId(null)}>🚪 Autre porte</Btn>
+            <Btn kind="secondary" onClick={() => setAccessId(null)}>📋 Retour au tableau</Btn>
             <Btn kind="secondary" onClick={() => setAccessId(nextAccess(ctx, access.id))} disabled={!nextAccess(ctx, access.id)}>➡️ Porte suivante</Btn>
           </div>
           {canOffice && <Btn kind="ghost" onClick={() => setMode('bureau')}>🗂️ Bureau : préparer, valider, exporter</Btn>}
@@ -215,6 +222,98 @@ function AccessPicker({ ctx, canOffice, queue, onPick, onChanged }: { ctx: Ctx; 
         </div>
       )}
       <ErrorBox error={err} />
+    </Card>
+  );
+}
+
+// ---------- 📋 Tableau : une ligne par porte, comme la fiche papier ----------
+function SurveyTable({ ctx, uid, queue, onDetail }: { ctx: Ctx; uid: string; queue: QueueItem[]; onDetail: (id: string) => void }) {
+  const draftKey = `draft:${ctx.intervention.id}`;
+  const [server, setServer] = useState<Record<string, Values>>({});
+  const [positions, setPositions] = useState<Record<string, Position | null>>({});
+  const [edits, setEdits] = useState<RowEdits>({});
+  const [pos, setPos] = useState<Record<string, Position | ''>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+  // Valeurs déjà envoyées (serveur) + brouillon gardé sur le téléphone (§137)
+  useEffect(() => {
+    void vault.load<{ edits: RowEdits; pos: Record<string, Position | ''> }>(draftKey, uid).then((d) => { if (d) { setEdits(d.data.edits); setPos(d.data.pos); } }).catch(() => {});
+    if (!navigator.onLine || !ctx.accesses.length) return;
+    void supabase.from('survey_entries').select('access_id, category, version, vals, position').eq('category', 'brut')
+      .in('access_id', ctx.accesses.map((a) => a.id)).then(({ data }) => {
+        const by: Record<string, EntryLike[]> = {};
+        for (const r of (data ?? []) as (EntryLike & { access_id: string })[]) (by[r.access_id] ??= []).push(r);
+        const v: Record<string, Values> = {}, p: Record<string, Position | null> = {};
+        for (const [a, list] of Object.entries(by)) { const m = mergeLatest(list); v[a] = m.brut; p[a] = m.position; }
+        setServer(v); setPositions(p);
+      });
+  }, [ctx, uid, draftKey]);
+  const saveDraft = (e: RowEdits, p: Record<string, Position | ''>) => { void vault.save(draftKey, uid, { edits: e, pos: p }, 7).catch(() => {}); };
+  const setCell = (a: string, k: string, v: string) => {
+    if (!/^-?\d*[.,]?\d*$/.test(v)) return;           // chiffres, virgule, signe moins
+    const e = { ...edits, [a]: { ...(edits[a] ?? {}), [k]: v } };
+    setEdits(e); saveDraft(e, pos);
+  };
+  // Valeurs encore sur le téléphone (pas encore envoyées) : affichées comme telles
+  const local: Record<string, Values> = {};
+  for (const q of queue) if (q.status !== 'envoye' && q.payload.method === 'cotes') Object.assign(local[q.payload.access] ??= {}, q.payload.vals);
+
+  const rows = [...ctx.accesses].map((a) => ({ a, l: ctx.levels.find((l) => l.id === a.level_id)!, st: ctx.structures.find((x) => x.id === a.structure_id)! }))
+    .sort((x, y) => x.st.label.localeCompare(y.st.label) || x.l.sort_order - y.l.sort_order || x.a.face.localeCompare(y.a.face));
+  const multi = ctx.structures.length > 1;
+
+  const send = async () => {
+    const todo = rowsToSend({ ...server }, edits);
+    const bad = todo.filter((t) => t.invalid.length);
+    if (bad.length) { setMsg(`Case illisible : ${bad.map((b) => b.invalid.map((k) => COLUMN_SHORT[k]).join(', ')).join(' ; ')}. Corrigez-la, rien n'a été envoyé.`); return; }
+    const withPos = new Set(Object.keys(pos).filter((a) => pos[a] && pos[a] !== positions[a]));
+    for (const a of withPos) if (!todo.some((t) => t.access === a)) todo.push({ access: a, vals: {}, invalid: [] });
+    if (!todo.length) { setMsg('Rien de nouveau à enregistrer.'); return; }
+    for (const t of todo) {
+      await enqueueSurvey(uid, { access: t.access, org: ctx.intervention.organization_id, site: ctx.intervention.site_id, intervention: ctx.intervention.id,
+        category: 'brut', method: 'cotes', vals: t.vals, position: (pos[t.access] || null) as Position | null, note: null });
+    }
+    setEdits({}); setPos({}); saveDraft({}, {});
+    setMsg(null);
+    toast(`${todo.length} ligne${todo.length > 1 ? 's' : ''} enregistrée${todo.length > 1 ? 's' : ''} sur le téléphone`);
+  };
+  const dirty = Object.values(edits).some((c) => Object.values(c).some((v) => v.trim())) || Object.values(pos).some(Boolean);
+
+  return (
+    <Card className="sheet-card">
+      <h3>📋 Fiche de relevé <small>(mm)</small></h3>
+      <p className="hint">Une ligne par porte : touchez une case, tapez la cote. En gris : déjà envoyé.</p>
+      <div className="sheet-wrap">
+        <table className="sheet">
+          <thead><tr>
+            <th className="sticky">Niveau</th>
+            {TABLE_COLUMNS.map((k) => <th key={k}>{COLUMN_SHORT[k]}</th>)}
+            <th>Position</th><th>Plus</th>
+          </tr></thead>
+          <tbody>{rows.map(({ a, l, st }) => (
+            <tr key={a.id}>
+              <th className="sticky" scope="row">{multi ? `${st.label} ` : ''}{l.label}{a.face === 'B' ? ' B' : ''}</th>
+              {TABLE_COLUMNS.map((k) => {
+                const sent = server[a.id]?.[k], onPhone = local[a.id]?.[k];
+                const ph = onPhone != null ? `📱${String(onPhone).replace('.', ',')}` : sent != null ? String(sent).replace('.', ',') : '';
+                return (
+                  <td key={k}><input inputMode="decimal" enterKeyHint="next" aria-label={`${l.label} ${COLUMN_SHORT[k]}`} value={edits[a.id]?.[k] ?? ''} placeholder={ph}
+                    onChange={(e) => setCell(a.id, k, e.target.value)} /></td>
+                );
+              })}
+              <td>
+                <select aria-label={`${l.label} position`} value={pos[a.id] ?? ''} onChange={(e) => { const p = { ...pos, [a.id]: e.target.value as Position | '' }; setPos(p); saveDraft(edits, p); }}>
+                  <option value="">{positions[a.id] ? POSITION_LABEL[positions[a.id]!] : '—'}</option>
+                  <option value="saillie">Saillie</option><option value="ras">À ras</option><option value="retrait">Retrait</option>
+                </select>
+              </td>
+              <td><button className="row-more" onClick={() => onDetail(a.id)} aria-label={`Photo, dessin ou détail ${l.label}`}>📷 ✏️</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      {msg && <p className="warn">{msg}</p>}
+      <Btn kind="ok" disabled={!dirty} onClick={send}>💾 Enregistrer la fiche</Btn>
+      {dirty && <p className="hint">Brouillon gardé sur le téléphone même si l'application se ferme.</p>}
     </Card>
   );
 }

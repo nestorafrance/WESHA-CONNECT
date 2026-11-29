@@ -180,3 +180,21 @@ test('état des portes : validé > relevé > sur le téléphone > à relever', (
   assert.equal(doorState(['brut'], true), 'releve');
   assert.equal(doorState(['brut', 'valide'], false), 'valide');
 });
+
+import { rowsToSend } from '../src/lib/ebrasementCore.ts';
+
+test('tableau : seules les cases saisies et changées partent, ligne par ligne', () => {
+  const r = rowsToSend(
+    { p1: { A_HAUT: 120 } },
+    { p1: { A_HAUT: '120', A_BAS: '118' }, p2: { B_HAUT: '95,5', B_BAS: '' }, p3: { A_HAUT: '' } },
+  );
+  assert.deepEqual(r, [
+    { access: 'p1', vals: { A_BAS: 118 }, invalid: [] },
+    { access: 'p2', vals: { B_HAUT: 95.5 }, invalid: [] },
+  ]);
+});
+
+test('tableau : une case illisible est signalée, jamais envoyée', () => {
+  const r = rowsToSend({}, { p1: { A_HAUT: '12a', A_BAS: '-3' } });
+  assert.deepEqual(r, [{ access: 'p1', vals: { A_BAS: -3 }, invalid: ['A_HAUT'] }]);
+});

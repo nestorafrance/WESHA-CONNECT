@@ -53,10 +53,34 @@ async def main():
         await page.goto(BASE + f"#/releve/{INT}")
         await page.reload()
         try:
-            await page.wait_for_selector("text=Quelle porte ?", timeout=8000)
+            await page.wait_for_selector("table.sheet", timeout=8000)
         except Exception:
             print(await page.inner_text("body")); await page.screenshot(path="/tmp/dbg.png"); raise
         ok(await page.locator("text=Résidence Les Tilleuls").count() > 0, "contexte prérempli : chantier affiché")
+        # ----- Fiche en tableau (une ligne par porte) -----
+        ok(await page.locator("table.sheet tbody tr").count() == 2, "tableau : une ligne par porte (RDC, R+1)")
+        heads = await page.locator("table.sheet thead th").all_inner_texts()
+        ok(heads[:5] == ["Niveau", "A haut", "A bas", "B haut", "B bas"], "colonnes dans l'ordre de la fiche : A haut, A bas, B haut, B bas…")
+        ok(await page.locator("text=Paramètres internes").count() == 0, "aucun paramètre interne pour le technicien")
+        await page.fill("input[aria-label='RDC A haut']", "120")
+        await page.fill("input[aria-label='RDC DECAISSE'], input[aria-label='RDC Décaissé']", "-2,5")
+        await page.fill("input[aria-label='R+1 A haut']", "12a")
+        ok(await page.input_value("input[aria-label='R+1 A haut']") == "", "lettres refusées dans une case")
+        await page.fill("input[aria-label='R+1 B haut']", "95,5")
+        await page.select_option("select[aria-label='RDC position']", "saillie")
+        await page.screenshot(path="/tmp/releve-0-tableau.png", full_page=True)
+        await page.reload(); await page.wait_for_selector("table.sheet")
+        ok(await page.input_value("input[aria-label='RDC A haut']") == "120", "brouillon conservé après fermeture / réouverture")
+        await page.click("button:has-text('Enregistrer la fiche')")
+        for _ in range(40):
+            if len([c for c in calls if c[0] == "record_survey"]) >= 2: break
+            await page.wait_for_timeout(250)
+        sent = sorted([c[1] for c in calls if c[0] == "record_survey"], key=lambda b: b["p_access"])
+        ok(len(sent) == 2 and sent[0]["p_access"] == "ac1" and sent[0]["p_vals"] == {"A_HAUT": 120, "DECAISSE": -2.5} and sent[0]["p_position"] == "saillie"
+           and sent[1]["p_access"] == "ac2" and sent[1]["p_vals"] == {"B_HAUT": 95.5}, "une ligne = un relevé par porte, seulement les cases remplies")
+        ok(await page.input_value("input[aria-label='RDC A haut']") == "", "après enregistrement, la fiche est vidée (valeurs affichées en gris)")
+        calls.clear()
+        await page.click("summary:has-text('Ajouter un niveau')")
         await page.screenshot(path="/tmp/releve-1-portes.png", full_page=True)
         ok(await page.locator("button.door").first.inner_text() and "R+1" in (await page.locator("button.door").first.inner_text()), "vue verticale : le niveau le plus haut en premier")
         ok("À relever" in (await page.locator("button.door").first.inner_text()), "état de la porte affiché en texte (pas seulement en couleur)")
@@ -127,7 +151,10 @@ async def main():
            "method": "bureau", "photo_path": None, "author": "u-sophie", "author_label": "Sophie", "created_at": "2026-11-29T12:00:00Z"}]
         p2 = await ctx.new_page()
         await p2.goto(BASE + f"#/releve/{INT}"); await p2.reload()
-        await p2.wait_for_selector("text=Quelle porte ?")
+        await p2.wait_for_selector("table.sheet")
+        await p2.wait_for_timeout(800)
+        ok(await p2.get_attribute("input[aria-label='RDC A haut']", "placeholder") == "124", "tableau : la dernière valeur envoyée s'affiche en gris dans la case")
+        await p2.click("summary:has-text('Ajouter un niveau')")
         ok("Relevé" in await p2.locator("button.door:has-text('RDC')").inner_text(), "porte RDC : « ● Relevé » (état lu sur le serveur)")
         await p2.click("button.door:has-text('RDC')")
         await p2.click("text=Bureau : préparer, valider, exporter")

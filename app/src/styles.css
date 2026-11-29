@@ -407,3 +407,19 @@ table.prep th, table.prep td { padding: 6px 4px; border-bottom: 1px solid #e5e7e
 .door-state { font-weight: 600; }
 .door-state.valide { color: var(--vert); }
 .plan-schema { width: 100%; max-width: 420px; display: block; margin: 4px auto 8px; background: #fff; border-radius: 12px; border: 1px solid var(--bord); }
+/* Fiche de relevé en tableau (comme la feuille papier / Excel) */
+.sheet-card { padding-left: 8px; padding-right: 8px; }
+.sheet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 8px 0 12px; border: 1px solid var(--bord); border-radius: 10px; }
+table.sheet { border-collapse: collapse; font-size: 15px; min-width: 100%; }
+table.sheet th, table.sheet td { border: 1px solid #d4d4d8; padding: 0; text-align: center; }
+table.sheet thead th { background: #171717; color: #fff; font-size: 13px; padding: 8px 4px; white-space: nowrap; }
+table.sheet th.sticky { position: sticky; left: 0; z-index: 2; background: #FFC400; color: #171717; padding: 0 8px; min-width: 64px; font-weight: 800; }
+table.sheet thead th.sticky { background: #171717; color: #fff; z-index: 3; box-shadow: 2px 0 0 #171717; }
+table.sheet th.sticky { box-shadow: 2px 0 0 #d4d4d8; }
+table.sheet input { width: 64px; height: 48px; border: 0; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; background: transparent; color: inherit; }
+table.sheet input:focus { outline: 3px solid #FFC400; outline-offset: -3px; background: #fffbea; }
+table.sheet input::placeholder { color: #8a8a8a; }
+table.sheet select { height: 48px; border: 0; background: transparent; font-size: 14px; color: inherit; }
+.row-more { height: 48px; min-width: 64px; border: 0; background: transparent; font-size: 18px; cursor: pointer; }
+details.more { margin: 8px 0; }
+details.more summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
