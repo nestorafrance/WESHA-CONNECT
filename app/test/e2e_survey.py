@@ -58,7 +58,9 @@ async def main():
             print(await page.inner_text("body")); await page.screenshot(path="/tmp/dbg.png"); raise
         ok(await page.locator("text=Résidence Les Tilleuls").count() > 0, "contexte prérempli : chantier affiché")
         await page.screenshot(path="/tmp/releve-1-portes.png", full_page=True)
-        await page.click("button.door >> nth=0")
+        ok(await page.locator("button.door").first.inner_text() and "R+1" in (await page.locator("button.door").first.inner_text()), "vue verticale : le niveau le plus haut en premier")
+        ok("À relever" in (await page.locator("button.door").first.inner_text()), "état de la porte affiché en texte (pas seulement en couleur)")
+        await page.click("button.door:has-text('RDC')")
         for label in ["Photographier mon dessin", "Insérer mes cotes", "Dessiner librement"]:
             ok(await page.locator(f"button.big-action:has-text('{label}')").count() == 1, f"grande action « {label} »")
         ok(await page.locator("text=ASC1 · RDC · face A").count() > 0, "porte choisie affichée en gros")
@@ -108,6 +110,32 @@ async def main():
             await page.wait_for_timeout(250)
         d = [c for c in calls if c[0] == "record_survey" and c[1]["p_method"] == "dessin"]
         ok(len(d) == 1 and d[0][1]["p_photo"].startswith(f"{ORG}/{SITE}/ac2/") and d[0][1]["p_photo"].endswith(".png"), "dessin libre envoyé comme image, sans cote inventée")
+        # ----- Bureau (dirigeant) : conflit signalé, préparation, export -----
+        DATA["memberships"][0]["role"] = "owner"
+        DATA["survey_entries"] = [
+          {"id": "e1", "access_id": "ac1", "category": "brut", "version": 1, "vals": {"A_HAUT": 120, "A_BAS": 118, "PL_HAUT": 2100}, "position": "saillie",
+           "method": "cotes", "photo_path": None, "author": "u-karim", "author_label": "Karim", "created_at": "2026-11-29T10:00:00Z"},
+          {"id": "e2", "access_id": "ac1", "category": "brut", "version": 2, "vals": {"A_HAUT": 124}, "position": None,
+           "method": "cotes", "photo_path": None, "author": "u-lucas", "author_label": "Lucas", "created_at": "2026-11-29T11:00:00Z"},
+          {"id": "e3", "access_id": "ac1", "category": "client", "version": 1, "vals": {"G": 200}, "position": None,
+           "method": "bureau", "photo_path": None, "author": "u-sophie", "author_label": "Sophie", "created_at": "2026-11-29T12:00:00Z"}]
+        p2 = await ctx.new_page()
+        await p2.goto(BASE + f"#/releve/{INT}"); await p2.reload()
+        await p2.wait_for_selector("text=Quelle porte ?")
+        ok("Relevé" in await p2.locator("button.door:has-text('RDC')").inner_text(), "porte RDC : « ● Relevé » (état lu sur le serveur)")
+        await p2.click("button.door:has-text('RDC')")
+        await p2.click("text=Bureau : préparer, valider, exporter")
+        await p2.wait_for_selector("text=Préparation")
+        body = await p2.inner_text("body")
+        ok("Deux mesures différentes pour A haut : 120 (Karim) / 124 (Lucas)" in body, "conflit Karim / Lucas signalé, les deux valeurs gardées")
+        ok("2300" in body, "F proposé = 2100 + 200 = 2300 (à valider)")
+        ok("Paramètres internes" in body and "Fichier Profirst" in body, "le bureau voit paramètres internes et Profirst")
+        await p2.screenshot(path="/tmp/releve-5-bureau.png", full_page=True)
+        async with p2.expect_download() as dl:
+            await p2.click("text=Télécharger le tableau de cet ascenseur")
+        path = await (await dl.value).path()
+        lines = open(path, encoding="utf-8-sig").read().strip().split("\n")
+        ok(len(lines) == 3 and lines[0].startswith("REF;ETAGE;A_HAUT") and lines[1].startswith("ASC1;RDC;;"), "tableau Profirst : en-tête + une ligne par porte (2), valeurs non validées laissées vides")
         await b.close()
     print(f"{sum(res)}/{len(res)} contrôles réussis")
     sys.exit(0 if all(res) else 1)

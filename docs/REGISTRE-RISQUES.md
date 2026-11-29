@@ -26,6 +26,8 @@ Règle de lecture : **en place** veut dire « développé, testé automatiquemen
 | R14 | Mise en pause de la base (offre gratuite, 7 jours sans activité) | M | M | — | Offre Pro | Oui pour un pilote réel |
 | R15 | Comptes et dépôt n'appartenant pas à la société WESHA | É | M | — | Transférer GitHub, Supabase, Netlify au nom de la SASU ; comptes individuels nominatifs | Oui |
 | R16 | Comptes de démonstration aux mots de passe connus | É | É | Entreprises de démo marquées, sans données réelles | Changer ou désactiver ces comptes avant l'arrivée de données réelles | **Oui** |
+| R18 | Site publié sur deux projets Netlify de deux comptes différents (« wesha-connect », ancienne version ; « euphonious-biscuit-81eff9 », compte personnel, privé) | M | É | Dernière version vérifiée sur euphonious-biscuit ; base unique | Choisir un seul projet, au nom de la SASU, public, relié à GitHub ; désactiver l'autre | Oui |
+| R19 | Mots de passe des comptes de démonstration écrits dans la conversation du 29/11 | É | É | Comptes de démo sans données réelles | Les changer avant toute donnée réelle (voir R16) | Oui |
 | R17 | Surveillance abusive des salariés | M | F | Aucun suivi de position, position GPS uniquement ponctuelle et volontaire | Garder cette règle pour la détection de fuites (DLP) | Non |
 
 ## 2. Mesures §119 : état réel

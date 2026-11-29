@@ -68,7 +68,7 @@ export async function syncOffline(userId: string, force = false): Promise<void> 
 
     const today = new Date().toISOString().slice(0, 10);
     const until = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-    const ints = await supabase.from('interventions').select('id, title, site_id, date_planned, date_confirmed, start_time, status')
+    const ints = await supabase.from('interventions').select('id, title, site_id, date_planned, date_confirmed, start_time, status, kind')
       .gte('date_planned', today).lte('date_planned', until).not('status', 'in', '(termine,receptionne)').limit(30);
     if (ints.error) return;
     const missions: OfflineMission[] = (ints.data ?? []).map((i) => ({
@@ -78,6 +78,11 @@ export async function syncOffline(userId: string, force = false): Promise<void> 
     const sites = siteIds.length ? await supabase.from('sites').select(SITE_COLS).in('id', siteIds) : { data: [], error: null };
     if (sites.error) return;
     await vault.save('missions', userId, { missions, sites: sites.data as OfflineSite[] }, 7);
+    // §137 : relevés des prochains jours préchargés (ascenseurs, niveaux, portes) pour travailler sans réseau
+    const { loadSurveyContext } = await import('./surveyData');
+    for (const i of (ints.data ?? []).filter((x) => x.kind === 'releve').slice(0, 10)) {
+      try { await loadSurveyContext(i.id, userId); } catch { /* pas d'accès ou réseau perdu : on passe */ }
+    }
     await vault.purgeExpired();
   } catch { /* réseau perdu en cours de route : on garde la copie précédente */ }
 }

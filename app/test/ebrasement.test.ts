@@ -150,3 +150,33 @@ test('CSV de plusieurs accès : un en-tête, une ligne par accès', () => {
   assert.ok(lines[1].startsWith('ASC1;RDC;145'));
   assert.ok(lines[2].startsWith('ASC1;R+1;145'));
 });
+
+import { conflicts, doorState } from '../src/lib/ebrasementCore.ts';
+
+test('conflit : deux personnes, deux valeurs différentes → signalé, rien écrasé', () => {
+  const c = conflicts([
+    { category: 'brut', version: 1, vals: { A_HAUT: 120, A_BAS: 118 }, author: 'karim' },
+    { category: 'brut', version: 2, vals: { A_HAUT: 124 }, author: 'lucas' },
+  ]);
+  assert.equal(c.length, 1);
+  assert.equal(c[0].param, 'A_HAUT');
+  assert.deepEqual(c[0].values.map((v) => v.value), [120, 124]);
+});
+
+test('pas de conflit : même personne qui se corrige, ou deux personnes d’accord', () => {
+  assert.equal(conflicts([
+    { category: 'brut', version: 1, vals: { A_HAUT: 120 }, author: 'karim' },
+    { category: 'brut', version: 2, vals: { A_HAUT: 121 }, author: 'karim' },
+  ]).length, 0);
+  assert.equal(conflicts([
+    { category: 'brut', version: 1, vals: { A_HAUT: 120 }, author: 'karim' },
+    { category: 'brut', version: 2, vals: { A_HAUT: 120 }, author: 'lucas' },
+  ]).length, 0);
+});
+
+test('état des portes : validé > relevé > sur le téléphone > à relever', () => {
+  assert.equal(doorState([], false), 'a_relever');
+  assert.equal(doorState([], true), 'sur_telephone');
+  assert.equal(doorState(['brut'], true), 'releve');
+  assert.equal(doorState(['brut', 'valide'], false), 'valide');
+});

@@ -214,3 +214,49 @@ export function toCsvMany(sheets: ProfirstSheet[], sep = ';'): string {
   for (const s of sheets.slice(1)) lines.push(toCsv(s, sep).trim().split('\n')[1]);
   return lines.join('\n') + '\n';
 }
+
+// ---------------------------------------------------------------------
+// Conflits et état des portes (Phase 1 §9, §66-67)
+// ---------------------------------------------------------------------
+
+export interface Conflict { param: string; values: { value: number; author: string; version: number }[] }
+
+/**
+ * Deux personnes différentes ont relevé des valeurs différentes pour la même
+ * cote : on garde tout, on signale, le bureau tranche. Une personne qui
+ * corrige sa propre mesure n'est pas un conflit.
+ */
+export function conflicts(entries: (EntryLike & { author?: string | null })[], category = 'brut'): Conflict[] {
+  const byParam = new Map<string, { value: number; author: string; version: number }[]>();
+  for (const e of entries) {
+    if (e.category !== category) continue;
+    for (const [k, v] of Object.entries(e.vals ?? {})) {
+      if (!isNum(v)) continue;
+      const list = byParam.get(k) ?? [];
+      list.push({ value: v, author: e.author ?? '?', version: e.version });
+      byParam.set(k, list);
+    }
+  }
+  const out: Conflict[] = [];
+  for (const [param, list] of byParam) {
+    // dernière valeur de chaque personne
+    const last = new Map<string, { value: number; author: string; version: number }>();
+    for (const x of [...list].sort((a, b) => a.version - b.version)) last.set(x.author, x);
+    const vals = [...last.values()];
+    if (vals.length > 1 && new Set(vals.map((x) => x.value)).size > 1) out.push({ param, values: vals.sort((a, b) => a.version - b.version) });
+  }
+  return out.sort((a, b) => a.param.localeCompare(b.param));
+}
+
+export type DoorState = 'a_relever' | 'sur_telephone' | 'releve' | 'valide';
+export const DOOR_STATE_LABEL: Record<DoorState, string> = {
+  a_relever: '○ À relever', sur_telephone: '📱 Sur le téléphone', releve: '● Relevé', valide: '✔ Validé',
+};
+
+/** État d'une porte : le plus avancé l'emporte ; ce qui n'est que sur le téléphone est dit comme tel. */
+export function doorState(categories: string[], pendingOnPhone: boolean): DoorState {
+  if (categories.includes('valide')) return 'valide';
+  if (categories.includes('brut')) return 'releve';
+  if (pendingOnPhone) return 'sur_telephone';
+  return 'a_relever';
+}

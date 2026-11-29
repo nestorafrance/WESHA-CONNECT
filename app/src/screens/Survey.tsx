@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  check, CLIENT_FIELDS, HCREATION_DEFAULTS, FIELD_LABEL, INTERNAL_FIELDS, mergeLatest, nextField, parseSpokenNumber, parseTyped,
+  check, CLIENT_FIELDS, conflicts, DOOR_STATE_LABEL, doorState, HCREATION_DEFAULTS, FIELD_LABEL, INTERNAL_FIELDS, mergeLatest, nextField, parseSpokenNumber, parseTyped,
   POSITION_LABEL, prepare, profirstSheet, RAW_FIELDS, toCsvMany, type EntryLike, type Position, type Values,
 } from '../lib/ebrasementCore';
-import { vault } from '../lib/offline';
+import { loadSurveyContext as loadCtx, type SurveyCtx as Ctx } from '../lib/surveyData';
 import { freshnessLabel } from '../lib/offlineCore';
 import { enqueueSurvey, localPhotoUrl, useQueue } from '../lib/queue';
 import { QUEUE_ICON, QUEUE_LABEL, type QueueItem } from '../lib/queueCore';
@@ -23,14 +23,7 @@ import { Btn, Card, Empty, ErrorBox, Field, Loading, Pill, TopBar, toast } from 
  * bouton en plus, et une dictée non comprise n'est jamais « devinée ».
  */
 
-interface Ctx {
-  intervention: { id: string; title: string; organization_id: string; site_id: string };
-  siteName: string;
-  structures: { id: string; label: string }[];
-  levels: { id: string; structure_id: string; label: string; sort_order: number }[];
-  accesses: { id: string; level_id: string; structure_id: string; face: string; access_type: string; added_on_site: boolean }[];
-}
-type Entry = EntryLike & { id: string; access_id: string; method: string; photo_path: string | null; author_label: string | null; created_at: string };
+type Entry = EntryLike & { id: string; access_id: string; author: string | null; method: string; photo_path: string | null; author_label: string | null; created_at: string };
 
 const TYPE_LABEL: Record<string, string> = {
   public: 'Porte palière', technique: 'Accès technique', sans_porte: 'Sans porte', non_concerne: 'Non concerné', a_renseigner: 'À renseigner',
@@ -52,26 +45,6 @@ function setAssist(on: boolean) { try { localStorage.setItem(ASSIST_KEY, on ? 'o
 function SpeakBtn({ text }: { text: string }) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !assistOn()) return null;
   return <button type="button" className="speak" onClick={() => speak(text)} aria-label={`Écouter : ${text}`}>🔊</button>;
-}
-
-/** Contexte de l'intervention : en ligne, puis copie chiffrée pour le terrain sans réseau. */
-async function loadCtx(intId: string, userId: string): Promise<{ ctx: Ctx; savedAt: number | null }> {
-  const key = `survey:${intId}`;
-  try {
-    if (!navigator.onLine) throw new Error('offline');
-    const it = await must(supabase.from('interventions').select('id, title, organization_id, site_id').eq('id', intId).single()) as Ctx['intervention'];
-    const site = await must(supabase.from('sites').select('name').eq('id', it.site_id).single()) as { name: string };
-    const structures = await must(supabase.from('survey_structures').select('id, label').eq('site_id', it.site_id).eq('organization_id', it.organization_id).order('label')) as Ctx['structures'];
-    const levels = await must(supabase.from('survey_levels').select('id, structure_id, label, sort_order').eq('site_id', it.site_id).eq('organization_id', it.organization_id).order('sort_order')) as Ctx['levels'];
-    const accesses = await must(supabase.from('survey_accesses').select('id, level_id, structure_id, face, access_type, added_on_site').eq('site_id', it.site_id).eq('organization_id', it.organization_id)) as Ctx['accesses'];
-    const ctx = { intervention: it, siteName: site.name, structures, levels, accesses };
-    try { await vault.save(key, userId, ctx, 7); } catch { /* stockage plein : on continue en ligne */ }
-    return { ctx, savedAt: null };
-  } catch (e) {
-    const local = await vault.load<Ctx>(key, userId);
-    if (local) return { ctx: local.data, savedAt: local.savedAt };
-    throw e;
-  }
 }
 
 export function SurveyScreen({ interventionId }: { interventionId: string }) {
@@ -112,7 +85,7 @@ export function SurveyScreen({ interventionId }: { interventionId: string }) {
       {pending.length > 0 && <QueueSummary items={pending} />}
 
       {!access && (
-        <AccessPicker ctx={ctx} canOffice={canOffice} onPick={(id) => { setAccessId(id); setMode('choix'); }} onChanged={reload} />
+        <AccessPicker ctx={ctx} canOffice={canOffice} queue={queue} onPick={(id) => { setAccessId(id); setMode('choix'); }} onChanged={reload} />
       )}
 
       {access && mode === 'choix' && (
@@ -182,7 +155,18 @@ function QueueSummary({ items }: { items: QueueItem[] }) {
   );
 }
 
-function AccessPicker({ ctx, canOffice, onPick, onChanged }: { ctx: Ctx; canOffice: boolean; onPick: (id: string) => void; onChanged: () => Promise<void> }) {
+function AccessPicker({ ctx, canOffice, queue, onPick, onChanged }: { ctx: Ctx; canOffice: boolean; queue: QueueItem[]; onPick: (id: string) => void; onChanged: () => Promise<void> }) {
+  // État de chaque porte (vue verticale §9) : serveur si réseau, téléphone sinon
+  const [cats, setCats] = useState<Record<string, string[]> | null>(null);
+  useEffect(() => {
+    if (!navigator.onLine || !ctx.accesses.length) return;
+    void supabase.from('survey_entries').select('access_id, category').in('access_id', ctx.accesses.map((a) => a.id)).then(({ data }) => {
+      const m: Record<string, string[]> = {};
+      for (const r of (data ?? []) as { access_id: string; category: string }[]) (m[r.access_id] ??= []).push(r.category);
+      setCats(m);
+    });
+  }, [ctx.accesses]);
+  const stateOf = (id: string) => doorState(cats?.[id] ?? [], queue.some((q) => q.payload.access === id && q.status !== 'envoye'));
   const [err, setErr] = useState<string | null>(null);
   const [ref, setRef] = useState('');
   const [lvl, setLvl] = useState<Record<string, string>>({});
@@ -197,11 +181,12 @@ function AccessPicker({ ctx, canOffice, onPick, onChanged }: { ctx: Ctx; canOffi
         <div key={st.id} className="structure">
           <h4>🛗 {st.label}</h4>
           <div className="door-grid">
-            {ctx.levels.filter((l) => l.structure_id === st.id).map((l) => (
+            {ctx.levels.filter((l) => l.structure_id === st.id).slice().reverse().map((l) => (
               ctx.accesses.filter((a) => a.level_id === l.id).sort((a, b) => a.face.localeCompare(b.face)).map((a) => (
                 <button key={a.id} className="door" onClick={() => onPick(a.id)}>
                   <b>{l.label}</b><span>Face {a.face}</span>
                   <small>{a.access_type === 'a_renseigner' ? '❓ ' : ''}{TYPE_LABEL[a.access_type]}</small>
+                  <small className={`door-state ${stateOf(a.id)}`}>{DOOR_STATE_LABEL[stateOf(a.id)]}</small>
                 </button>
               ))
             ))}
@@ -401,7 +386,7 @@ function useEntries(accessId: string) {
   const load = async () => {
     if (!navigator.onLine) { setRows([]); return; }
     try {
-      setRows(await must(supabase.from('survey_entries').select('id, access_id, category, version, vals, position, method, photo_path, author_label, created_at')
+      setRows(await must(supabase.from('survey_entries').select('id, access_id, category, version, vals, position, method, photo_path, author, author_label, created_at')
         .eq('access_id', accessId).order('created_at', { ascending: false })) as Entry[]);
     } catch (x) { setErr(humanError(x)); }
   };
@@ -473,6 +458,7 @@ function OfficePanel({ ctx, accessId, onBack }: { ctx: Ctx; accessId: string; on
   const merged = useMemo(() => mergeLatest(rows ?? []), [rows]);
   const prepared = useMemo(() => prepare(merged.brut, merged.client, merged.interne, merged.valide, merged.position, HCREATION_DEFAULTS), [merged]);
   const flags = useMemo(() => check(merged.brut, merged.client, merged.position, HCREATION_DEFAULTS), [merged]);
+  const clashes = useMemo(() => conflicts((rows ?? []).map((r) => ({ ...r, author: r.author_label ?? r.author }))), [rows]);
   const [client, setClient] = useState<Record<string, string>>({});
   const [internal, setInternal] = useState<Record<string, string>>({});
   const [valid, setValid] = useState<Record<string, string>>({});
@@ -515,13 +501,16 @@ function OfficePanel({ ctx, accessId, onBack }: { ctx: Ctx; accessId: string; on
       <Card>
         <h3>🗂️ Préparation</h3>
         <p>Position : <b>{merged.position ? POSITION_LABEL[merged.position] : 'non renseignée'}</b> · corrections de H-Creation : saillie +25, à ras 0, retrait −10 (A et B seulement).</p>
+        {clashes.length > 0 && <ul className="flags">{clashes.map((c) => (
+          <li key={c.param}>⚖️ Deux mesures différentes pour {FIELD_LABEL[c.param] ?? c.param} : {c.values.map((v) => `${String(v.value).replace('.', ',')} (${v.author})`).join(' / ')}. Les deux sont gardées : à trancher en validant.</li>
+        ))}</ul>}
         {flags.length > 0 && <ul className="flags">{flags.map((f, n) => (
           <li key={n}>{f.level === 'manquant' ? '○ Manquant' : f.level === 'vigilance' ? '⚠️ Vigilance' : '❓ À vérifier'} — {f.message}</li>
         ))}</ul>}
         <table className="prep">
           <thead><tr><th>Cote</th><th>Brute</th><th>Corr.</th><th>Proposée</th><th>Validée</th></tr></thead>
           <tbody>{prepared.filter((p) => !(INTERNAL_FIELDS as readonly string[]).includes(p.param) && (p.raw != null || p.computed != null || p.validated != null)).map((p) => (
-            <tr key={p.param}><td>{FIELD_LABEL[p.param] ?? p.param}</td><td>{p.raw ?? '—'}</td><td>{p.correction != null ? (p.correction > 0 ? '+' : '') + p.correction : ''}</td>
+            <tr key={p.param}><td>{FIELD_LABEL[p.param] ?? p.param}</td><td>{p.raw ?? '—'}{clashes.some((c) => c.param === p.param) ? ' ⚖️ en conflit' : ''}</td><td>{p.correction != null ? (p.correction > 0 ? '+' : '') + p.correction : ''}</td>
               <td>{p.computed ?? '—'}</td><td>{p.validated != null ? `✔ ${p.validated}` : '—'}</td></tr>
           ))}</tbody>
         </table>
