@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { clearOffline } from './offline';
 import { must, supabase } from './supabase';
 
 export interface Org {
@@ -123,6 +124,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     reload: () => load(session),
     signOut: async () => {
+      await clearOffline(); // la copie hors ligne part avec la session
       await supabase.auth.signOut();
       setSession(null);
       await load(null);

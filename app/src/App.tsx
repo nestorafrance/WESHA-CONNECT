@@ -12,6 +12,8 @@ import { Admin, Notifications, Profile, Sos, Team } from './screens/Org';
 import { Planning, ReportNew } from './screens/Planning';
 import { MaterialDetail, MaterialList, MaterialNew } from './screens/Material';
 import { BroadcastDetail, SiteDetail, SiteEdit, SiteForm, SitesList } from './screens/Sites';
+import { OfflineBanner, OfflinePage } from './screens/Offline';
+import { syncOffline } from './lib/offline';
 
 function useUnread(enabled: boolean) {
   const [n, setN] = useState(0);
@@ -65,7 +67,19 @@ export default function App() {
   const r = useRoute();
   const [p0, p1, p2] = r.path;
 
+  // Copie hors ligne (§130 V1) : au démarrage, puis à chaque retour du réseau
+  const uid = s.current ? s.userId : null;
+  useEffect(() => {
+    if (!uid) return;
+    void syncOffline(uid, true);
+    const again = () => void syncOffline(uid, true);
+    window.addEventListener('online', again);
+    const t = window.setInterval(() => void syncOffline(uid), 10 * 60_000);
+    return () => { window.removeEventListener('online', again); window.clearInterval(t); };
+  }, [uid]);
+
   if (configError) return <div className="page"><p className="error">{configError}</p></div>;
+  if (p0 === 'hors-ligne') return <Shell nav={!!s.current}><OfflinePage /></Shell>;
   if (!s.ready) return <div className="splash"><img src="/icon-180.png" alt="" width={72} height={72} /><Loading /></div>;
 
   // Liens publics (invitations) — accessibles connecté ou non
@@ -81,6 +95,8 @@ export default function App() {
   if (p0 === 'entreprise' && p1 === 'nouvelle') return <Shell nav={false}><NewOrganization /></Shell>;
   if (p0 === 'admin') return <Shell><Admin /></Shell>;
   if (p0 === 'sos') return <Shell><Sos /></Shell>;
+  // sans réseau, le profil n'a pas pu être chargé : on montre la copie enregistrée
+  if (!s.current && !navigator.onLine) return <Shell nav={false}><OfflinePage /></Shell>;
   if (!s.current) return <Shell nav={false}>{s.isAdmin && p0 === 'profil' ? <Profile /> : <Welcome />}</Shell>;
 
   let screen: JSX.Element;
@@ -115,6 +131,7 @@ export default function App() {
 function Shell({ children, nav = true, path = '' }: { children: React.ReactNode; nav?: boolean; path?: string }) {
   return (
     <>
+      <OfflineBanner />
       <main className={nav ? 'with-nav' : ''}>{children}</main>
       {nav && <NavBar path={path} />}
       <ToastHost />

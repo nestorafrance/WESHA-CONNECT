@@ -352,3 +352,5 @@ a.btn:not(.btn-small) { line-height: 56px; }
 .avatar-initials { background: #e2e8f0; color: #334155; font-weight: 700; }
 .member { gap: 10px; }
 .photo-row { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+
+.offline-banner { display: block; background: #1f2937; color: #fff; padding: 10px 14px; font-size: 15px; text-decoration: none; position: sticky; top: 0; z-index: 30; }

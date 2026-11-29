@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v6 — ajout §128 et §129). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v7 — ajout §130). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -94,3 +94,8 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | BTP-5 | §128 Vérification officielle automatique ; consultation hors ligne chiffrée | envisagé | envisagé | dépend d'un accès officiel et du lot hors ligne |
 | SEC-ACC-1 | §129 V1 : exigences configurables par chantier sensible, demandes de justificatifs, statuts, liens vers les portails externes | envisagé | envisagé | lot à part ; pièces d'identité jamais demandées à l'inscription |
 | SEC-ACC-2 | §129 V2 : transmission sécurisée des pièces, après audit | envisagé | — | — |
+| OFF-2 | §115/§130 Coffre local chiffré (AES-GCM, clé non exportable), lié au compte, durée limitée, copie modifiée refusée, effacé à la déconnexion | — | testé | `offlineCore.ts`, 14 tests (`npm test`) dont un témoin d'échec |
+| OFF-3 | §130 V1 Carte BTP hors ligne : références, état, date du dernier contrôle, date de la copie ; jamais présentée comme officielle ni actuelle | — | testé | test navigateur réseau coupé (`test/e2e_offline.py`), 13 contrôles |
+| OFF-4 | §130 V1 Informations d'accès des chantiers des 3 prochains jours hors ligne (adresse, GPS, accès, horaires, sécurité) ; codes d'accès jamais copiés | — | testé | idem ; copie faite au démarrage et au retour du réseau |
+| OFF-5 | §115 File d'attente des actions hors ligne (photos, statuts, signalements) avec états visibles | envisagé | envisagé | prochain lot ; aujourd'hui rien n'est envoyé hors ligne et l'écran le dit |
+| OFF-6 | §130 V2 Badges signés et lecteurs autonomes ; V3 portiques | envisagé | — | après audit cryptographique |

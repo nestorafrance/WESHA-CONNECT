@@ -1,5 +1,6 @@
 // WESHA CONNECT — service worker minimal (installation + démarrage hors ligne de l'interface).
-// Aucune donnée de chantier n'est mise en cache : seules les ressources de l'application.
+// Le service worker ne met en cache que les ressources de l'application.
+// Les données hors ligne (§130) sont dans un coffre IndexedDB chiffré (src/lib/offline.ts).
 const CACHE = 'wesha-app-v1';
 
 self.addEventListener('install', (event) => {
