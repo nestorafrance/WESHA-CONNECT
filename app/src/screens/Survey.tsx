@@ -428,7 +428,7 @@ function AccessHistory({ accessId, queue, canOffice }: { accessId: string; queue
       <h3>📋 Sur cette porte</h3>
       {validated && <p><Pill tone="green">✔ Validé par le bureau</Pill></p>}
       {!local.length && !(rows ?? []).filter((r) => r.category === 'brut').length && <Empty>Rien encore.</Empty>}
-      {local.filter((q) => q.status !== 'envoye').map((q) => (
+      {local.filter((q) => !(rows ?? []).some((r) => r.id === q.serverId)).reverse().map((q) => (
         <div key={q.opId} className="entry">
           <p><b>{QUEUE_ICON[q.status]} {QUEUE_LABEL[q.status]}</b></p>
           <p>{methodLabel(q.payload.method)} · {new Date(q.createdAt).toLocaleString('fr-FR')}</p>

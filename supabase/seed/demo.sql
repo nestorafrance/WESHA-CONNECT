@@ -123,3 +123,9 @@ select public.create_broadcast(pg_temp.id('site'), pg_temp.id('B'), 'consigne', 
   array[pg_temp.id('A')], true);
 reset role;
 commit;
+
+-- Relevés (migration 14) : intervention de relevé pour le technicien Karim,
+-- ascenseur ASC1 avec 3 portes. Ajouté en ligne le 29/11/2026.
+-- (exécuté une seule fois en tant que gérant de la métallerie de démonstration :
+--  create_intervention(…, 'releve'), assign_technician, create_survey_structure('ASC1'),
+--  add_survey_level RDC / R+1 / R+2, add_survey_access face A)

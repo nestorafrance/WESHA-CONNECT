@@ -371,13 +371,14 @@ a.btn:not(.btn-small) { line-height: 56px; }
 .door-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0; }
 .door { min-height: 76px; border-radius: 14px; border: 2px solid var(--bord); background: var(--carte); color: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 15px; cursor: pointer; }
 .door b { font-size: 20px; }
-.cote-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 8px 0 12px; }
-.cote { min-height: 70px; border-radius: 12px; border: 2px solid var(--bord); background: var(--carte); color: inherit; padding: 8px; text-align: left; display: flex; flex-direction: column; cursor: pointer; }
-.cote b { font-size: 22px; }
+.cote-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+.cote { min-height: 64px; border-radius: 12px; border: 2px solid var(--bord); background: var(--carte); color: inherit; padding: 8px; text-align: left; display: flex; flex-direction: column; cursor: pointer; }
+.cote b { font-size: 20px; }
+.cote span { font-size: 14px; line-height: 1.15; }
 .cote small { font-size: 13px; }
 .cote.empty { border-style: dashed; }
 .cote.on { border-color: var(--jaune); border-width: 3px; outline: 2px solid transparent; }
-.keypad-wrap { position: sticky; bottom: 76px; background: var(--carte); padding: 8px 0; z-index: 5; }
+.keypad-wrap { padding: 8px 0; }
 .display { display: block; font-size: 34px; font-weight: 800; text-align: center; padding: 6px; border: 2px solid var(--bord); border-radius: 12px; margin: 6px 0; }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .keypad button { min-height: 58px; font-size: 26px; font-weight: 700; border-radius: 12px; border: 1px solid var(--bord); background: var(--fond, #f3f4f6); color: inherit; cursor: pointer; }
