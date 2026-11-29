@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v3 — ajout §119 à §121). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v4 — ajout §122 à §126). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -36,7 +36,7 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | PILOT-1 | Matrice ascenseurs × niveaux | envisagé | envisagé | lot 6 |
 | OPS-1 | Sauvegardes + restauration testée | envisagé | — | décision n° 1 (Supabase Pro) |
 | OPS-2 | Publication automatique depuis GitHub | envisagé | — | liaison Netlify à faire |
-| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 290 contrôles locaux, scénarios rejoués sur la base en ligne |
+| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 332 contrôles locaux (dont 42 §122 pas encore en ligne), scénarios rejoués sur la base en ligne |
 | SEC-2 | Revue de sécurité indépendante | envisagé | — | avant données sensibles |
 | BP-1 | §118 Refus d'accès par défaut ; un élément « partagé » n'est visible que du donneur d'ordre, du décideur du GO et du client (plus des autres entreprises du chantier) | déployé | — | migration 8 `business_protect`, test `business_protect.sql` |
 | BP-2 | §118 Test EMC / concurrent / client commun / donneur d'ordre / fournisseur : balayage de toutes les tables, fichiers, URL directe, API, identifiant modifié | déployé | — | 41 contrôles, passés en local et en ligne (transaction annulée, 0 trace) |
@@ -70,3 +70,13 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | ST-1 | §120 Couche terrain complémentaire des ERP (pas d'ERP complet en V1) | validé | — | cadre du backlog |
 | ST-2 | §120 Modules activables par entreprise, noyau commun sans migration destructive | envisagé | envisagé | à concevoir avant le 2e module payant |
 | ST-3 | §120 WESHA BRIDGE (API, imports/exports, webhooks), source de référence par donnée | envisagé | envisagé | phase 6 |
+| SP-1 | §122 Chargé d'affaires limité aux chantiers attribués (affaires, interventions, matériel, plans, alertes) | testé (local) | développé | migration 10, test `smart_profile.sql` ; **pas encore appliquée en ligne** |
+| SP-2 | §122 Secrétaire : consultation des chantiers attribués, aucune écriture, ni matériel ni codes | testé (local) | développé | idem |
+| SP-3 | §122 Fonction et métier séparés des droits ; changement historisé ; jamais par soi-même | testé (local) | développé | `set_member_function` |
+| SP-4 | §122 Invitation préparée (nom, fonction, métier, droits minimaux proposés) | testé (local) | développé | `invite_member` v2 |
+| SP-5 | §122 Attribution / retrait des chantiers par le dirigeant, historisés | testé (local) | développé | onglet « Chantiers attribués » |
+| SP-6 | §122 V2 : fonctions personnalisées, BE, livreurs, SPS, SSIAP, multi-agences ; V3 : SSO, SCIM | envisagé | envisagé | — |
+| SSD-1 | §123 Structure V1 des références produits, documents techniques et bibliothèques privées | envisagé | — | à concevoir avec le module catalogues ; configurateur et IA plus tard |
+| TRF-1 | §124 V1 : déclaration interne des restrictions de circulation (GPS, horaires, photos, documents, notifications) | envisagé | envisagé | V2 collectivités, V3 Waze / Google (intégrations officielles uniquement) |
+| CF-1 | §125 V1 : fiche base vie (équipements disponible / indisponible / non renseigné), GPS, liens de recherche cartographique | envisagé | envisagé | regroupé avec GPS-4, BV-1, BV-2 |
+| SA-1 | §126 V1 : fiche d'accès (entrées, véhicules, hauteurs, parkings, transports, statut autorisé / interdit / recommandé / sur autorisation) | envisagé | envisagé | regroupé avec GPS-4, BV-1 ; aucun suivi des trajets |

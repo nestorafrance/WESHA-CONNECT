@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { loadMembers } from '../lib/data';
-import { frDateTime, PERMISSION_LABEL, ROLE_LABEL } from '../lib/format';
+import { frDateTime, FUNCTION_LABEL, FUNCTION_TEMPLATE, PERMISSION_LABEL, ROLE_LABEL, type FunctionCode } from '../lib/format';
 import { go } from '../lib/router';
 import { useSession } from '../lib/session';
 import { environment, humanError, must, rpc, supabase } from '../lib/supabase';
@@ -10,14 +10,24 @@ export function Team() {
   const s = useSession();
   const org = s.current!;
   const canAdmin = s.isOwnerAdmin;
-  const [tab, setTab] = useState<'membres' | 'inviter' | 'demandes' | 'delegations'>('membres');
+  const [tab, setTab] = useState<'membres' | 'inviter' | 'chantiers' | 'demandes' | 'delegations'>('membres');
   const members = useLoad(() => loadMembers(org.organization_id), [org.organization_id]);
   const requests = useLoad(async () => (canAdmin ? must(supabase.from('join_requests').select('id, user_id, created_at, message').eq('organization_id', org.organization_id).eq('kind', 'join').eq('status', 'pending')) : []) as Promise<{ id: string; user_id: string; created_at: string; message: string | null }[]>, [org.organization_id]);
   const delegations = useLoad(async () => (canAdmin ? must(supabase.from('delegations').select('*').eq('organization_id', org.organization_id).order('created_at', { ascending: false })) : []) as Promise<{
     id: string; grantee_membership_id: string; permission: string; expires_at: string; revoked_at: string | null;
   }[]>, [org.organization_id]);
+  const sites = useLoad(async () => (canAdmin
+    ? must(supabase.from('site_participants').select('site_id, sites(id, name, city)').eq('organization_id', org.organization_id).eq('kind', 'entreprise'))
+    : []) as unknown as Promise<{ site_id: string; sites: { id: string; name: string; city: string | null } | null }[]>, [org.organization_id]);
+  const staff = useLoad(async () => {
+    if (!canAdmin) return [] as { site_id: string; membership_id: string }[];
+    try {
+      return (await must(supabase.from('site_staff').select('site_id, membership_id').eq('organization_id', org.organization_id).is('revoked_at', null))) as { site_id: string; membership_id: string }[];
+    } catch { return []; } // base pas encore à jour
+  }, [org.organization_id]);
+  const trades = useLoad(async () => must(supabase.from('trades').select('code, label_fr').order('label_fr')) as Promise<{ code: string; label_fr: string }[]>, []);
   const [error, setError] = useState<string | null>(null);
-  const [inv, setInv] = useState({ email: '', role: 'technician', job_title: '' });
+  const [inv, setInv] = useState({ email: '', role: 'technician', job_title: '', first_name: '', last_name: '', fn: 'technicien' as FunctionCode, trade: '' });
   const [del, setDel] = useState({ membership: '', permission: 'invite_members', days: '30' });
   const verified = org.organizations.verification === 'verified';
 
@@ -26,7 +36,7 @@ export function Team() {
       await rpc(fn, args);
       toast(msg);
       setError(null);
-      await Promise.all([members.reload(), requests.reload(), delegations.reload()]);
+      await Promise.all([members.reload(), requests.reload(), delegations.reload(), staff.reload()]);
     } catch (x) {
       setError(humanError(x));
     }
@@ -37,7 +47,7 @@ export function Team() {
       <TopBar title="Équipe" backTo="/profil" />
       <p className="muted small center">{org.organizations.legal_name}</p>
       {canAdmin && (
-        <Tabs tabs={[['membres', 'Membres'], ['inviter', 'Inviter'], ['demandes', `Demandes${requests.data?.length ? ` (${requests.data.length})` : ''}`], ['delegations', 'Délégations']]} value={tab} onChange={setTab} />
+        <Tabs tabs={[['membres', 'Membres'], ['inviter', 'Inviter'], ['chantiers', 'Chantiers attribués'], ['demandes', `Demandes${requests.data?.length ? ` (${requests.data.length})` : ''}`], ['delegations', 'Délégations']]} value={tab} onChange={setTab} />
       )}
       <ErrorBox error={error} />
       {tab === 'membres' && (
@@ -47,10 +57,14 @@ export function Team() {
             <div key={m.id} className="member">
               <div className="row-main">
                 <strong>{m.name}{m.user_id === s.userId ? ' (vous)' : ''}</strong>
-                <span className="muted small">{m.job_title ?? ''}{m.phone ? ` · ${m.phone}` : ''}</span>
+                <span className="muted small">{m.function_code ? FUNCTION_LABEL[m.function_code as FunctionCode] : ''}{m.job_title ? ` · ${m.job_title}` : ''}{m.phone ? ` · ${m.phone}` : ''}</span>
               </div>
               {canAdmin && m.user_id !== s.userId ? (
                 <div className="member-actions">
+                  <select aria-label="Fonction" value={m.function_code ?? ''} onChange={(e) => act('set_member_function', { p_membership: m.id, p_function: e.target.value || null, p_trade: m.trade_code ?? null }, 'Fonction modifiée')}>
+                    <option value="">Fonction…</option>
+                    {(Object.keys(FUNCTION_LABEL) as FunctionCode[]).map((k) => <option key={k} value={k}>{FUNCTION_LABEL[k]}</option>)}
+                  </select>
                   <select value={m.role} onChange={(e) => act('update_membership', { p_membership: m.id, p_role: e.target.value, p_job_title: m.job_title }, 'Rôle modifié')}>
                     {Object.entries(ROLE_LABEL).filter(([k]) => k !== 'owner' || m.role === 'owner' || s.current?.role === 'owner').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
@@ -66,24 +80,63 @@ export function Team() {
       {tab === 'inviter' && canAdmin && (
         <Card>
           {!verified && <p className="warn">Les invitations s’ouvrent après la vérification de l’entreprise.</p>}
+          <div className="row2">
+            <Field label="Prénom"><input value={inv.first_name} onChange={(e) => setInv({ ...inv, first_name: e.target.value })} /></Field>
+            <Field label="Nom"><input value={inv.last_name} onChange={(e) => setInv({ ...inv, last_name: e.target.value })} /></Field>
+          </div>
           <Field label="E-mail du collaborateur"><input type="email" value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} /></Field>
-          <Field label="Rôle">
+          <Field label="Fonction" hint={FUNCTION_TEMPLATE[inv.fn].hint}>
+            <select value={inv.fn} onChange={(e) => { const fn = e.target.value as FunctionCode; setInv({ ...inv, fn, role: FUNCTION_TEMPLATE[fn].role }); }}>
+              {(Object.keys(FUNCTION_LABEL) as FunctionCode[]).map((k) => <option key={k} value={k}>{FUNCTION_LABEL[k]}</option>)}
+            </select>
+          </Field>
+          <Field label="Métier">
+            <select value={inv.trade} onChange={(e) => setInv({ ...inv, trade: e.target.value })}>
+              <option value="">— Non précisé —</option>
+              {(trades.data ?? []).map((t) => <option key={t.code} value={t.code}>{t.label_fr}</option>)}
+            </select>
+          </Field>
+          <Field label="Droits" hint="Proposés au minimum selon la fonction. Vous confirmez ou ajustez.">
             <select value={inv.role} onChange={(e) => setInv({ ...inv, role: e.target.value })}>
               {['admin', 'manager', 'technician', 'guest'].map((k) => <option key={k} value={k}>{ROLE_LABEL[k]}</option>)}
             </select>
           </Field>
-          <Field label="Fonction" hint="Libre : Poseur, Soudeur, Chef d’équipe…"><input value={inv.job_title} onChange={(e) => setInv({ ...inv, job_title: e.target.value })} /></Field>
+          <Field label="Intitulé du poste" hint="Libre : Poseur, Soudeur, Chef d’équipe…"><input value={inv.job_title} onChange={(e) => setInv({ ...inv, job_title: e.target.value })} /></Field>
           <Btn disabled={!verified || !inv.email} onClick={async () => {
             try {
-              const token = await rpc<string>('invite_member', { p_org: org.organization_id, p_email: inv.email.trim(), p_role: inv.role, p_job_title: inv.job_title || null });
+              const token = await rpc<string>('invite_member', {
+                p_org: org.organization_id, p_email: inv.email.trim(), p_role: inv.role, p_job_title: inv.job_title || null,
+                p_first_name: inv.first_name || null, p_last_name: inv.last_name || null, p_function: inv.fn, p_trade: inv.trade || null,
+              });
               const url = `${window.location.origin}/app/#/invitation?t=${token}&e=${encodeURIComponent(inv.email.trim().toLowerCase())}`;
-              await shareLink(url, `${s.profile?.first_name ?? ''} vous invite à rejoindre ${org.organizations.legal_name} sur WESHA CONNECT`);
-              setInv({ email: '', role: 'technician', job_title: '' });
+              await shareLink(url, `Invitation à rejoindre ${org.organizations.legal_name} sur WESHA CONNECT`);
+              setInv({ email: '', role: 'technician', job_title: '', first_name: '', last_name: '', fn: 'technicien', trade: '' });
             } catch (x) {
               setError(humanError(x));
             }
           }}>Créer et partager le lien</Btn>
           <p className="small muted">Envoyez le lien par SMS, WhatsApp ou e-mail. Valable 7 jours, une seule fois, uniquement pour cette adresse e-mail.</p>
+        </Card>
+      )}
+      {tab === 'chantiers' && canAdmin && (
+        <Card>
+          <p className="small muted">Un chargé d’affaires ou une secrétaire ne voit que les chantiers cochés ici. Vous (dirigeant) voyez tout. Les techniciens voient leurs interventions affectées.</p>
+          {(members.data ?? []).filter((m) => ['manager', 'guest'].includes(m.role)).map((m) => (
+            <div key={m.id} className="member-block">
+              <strong>{m.name}</strong> <span className="muted small">{ROLE_LABEL[m.role]}</span>
+              {(sites.data ?? []).map((sp) => {
+                const on = (staff.data ?? []).some((x) => x.site_id === sp.site_id && x.membership_id === m.id);
+                return (
+                  <label key={sp.site_id} className="check">
+                    <input type="checkbox" checked={on} onChange={() => act(on ? 'remove_site_staff' : 'assign_site_staff', { p_site: sp.site_id, p_membership: m.id }, on ? 'Chantier retiré' : 'Chantier attribué')} />
+                    {sp.sites?.name ?? 'Chantier'}{sp.sites?.city ? ` · ${sp.sites.city}` : ''}
+                  </label>
+                );
+              })}
+              {sites.data?.length === 0 && <Empty>Aucun chantier.</Empty>}
+            </div>
+          ))}
+          {(members.data ?? []).every((m) => !['manager', 'guest'].includes(m.role)) && <Empty>Aucun chargé d’affaires ni secrétaire dans l’équipe.</Empty>}
         </Card>
       )}
       {tab === 'demandes' && canAdmin && (

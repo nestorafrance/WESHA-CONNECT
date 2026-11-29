@@ -67,6 +67,8 @@ const MESSAGES: Record<string, string> = {
   CONFLICT_OF_INTEREST: 'Vous êtes membre de cette entreprise : un autre administrateur WESHA doit la traiter.',
   CHECKLIST_INCOMPLETE: 'Cochez tous les points de contrôle avant de valider.',
   INFO_PENDING: 'Un complément a été demandé : attendez la réponse de l’entreprise.',
+  SELF_ASSIGN_FORBIDDEN: 'Vous ne pouvez pas vous attribuer vous-même une fonction ou un chantier.',
+  INVALID_FUNCTION: 'Fonction inconnue.',
   INFO_MISSING: 'Demande incomplète (ancienne version) : demandez un complément.',
 };
 

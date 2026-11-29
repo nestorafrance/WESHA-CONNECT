@@ -63,6 +63,11 @@ reset role;
 select pg_temp.login('gerant.metallerie@example.com');
 set local role authenticated;
 select public.accept_site_invitation(pg_temp.txt('tok'), pg_temp.id('A'));
+-- §122 : le chargé d'affaires ne voit que les chantiers que le dirigeant lui attribue
+select public.assign_site_staff(pg_temp.id('site'), pg_temp.mem('charge.affaires@example.com'));
+select public.set_member_function(pg_temp.mem('charge.affaires@example.com'), 'charge_affaires', 'metallier');
+select public.set_member_function(pg_temp.mem('technicien.karim@example.com'), 'technicien', 'metallier');
+select public.set_member_function(pg_temp.mem('technicien.lucas@example.com'), 'technicien', 'metallier');
 reset role;
 
 select pg_temp.login('charge.affaires@example.com');

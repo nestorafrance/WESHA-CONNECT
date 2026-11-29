@@ -175,10 +175,15 @@ export function SiteDetail({ id, tab: initialTab }: { id: string; tab?: string }
     ?? s.current?.organization_id ?? '';
   const isOwnerManager = !!site.data && s.managerOrgIds.includes(site.data.owner_org_id);
   const fallback: ProfileKey = s.isManager ? 'chef' : 'technicien';
-  const profile = useSiteProfile(id, fallback) ?? fallback;
+  const rawProfile = useSiteProfile(id, fallback) ?? fallback;
+  const myRole = s.memberships.find((m) => m.organization_id === myOrgOnSite)?.role;
+  const profile: ProfileKey = rawProfile === 'chef' && myRole === 'manager' ? 'charge_affaires' : rawProfile;
+  const chefLike = profile === 'chef' || profile === 'charge_affaires';
   const partner = profile === 'client' || profile === 'fournisseur';
   const tabsFor: Record<ProfileKey, [TabKey, string][]> = {
     chef: [['infos', 'Infos'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
+    charge_affaires: [['infos', 'Infos'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
+    secretaire: [['infos', 'Infos'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['photos', 'Photos'], ['messages', 'Messages']],
     admin: [['infos', 'Infos'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
     technicien: [['infos', 'Accès'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['photos', 'Photos'], ['messages', 'Messages'], ['signalements', 'Signalements'], ['diffusion', 'Consignes']],
     client: [['interventions', 'Avancement'], ['photos', 'Photos'], ['documents', 'Plans'], ['signalements', 'Réserves'], ['messages', 'Messages'], ['diffusion', 'Informations'], ['infos', 'Chantier'], ['entreprises', 'Intervenants']],
@@ -203,7 +208,7 @@ export function SiteDetail({ id, tab: initialTab }: { id: string; tab?: string }
       {tab === 'infos' && <SiteInfos site={x} showCodes={!partner} />}
       {tab === 'interventions' && <SiteInterventions siteId={id} parts={parts.data ?? []} />}
       {tab === 'signalements' && <SiteReports siteId={id} isOwnerManager={isOwnerManager} profile={profile} />}
-      {tab === 'documents' && <SiteDocuments siteId={id} myOrgId={myOrgOnSite} canManage={profile === 'chef' && s.managerOrgIds.includes(myOrgOnSite)} />}
+      {tab === 'documents' && <SiteDocuments siteId={id} myOrgId={myOrgOnSite} canManage={chefLike && s.managerOrgIds.includes(myOrgOnSite)} />}
       {tab === 'photos' && <SitePhotos siteId={id} orgId={myOrgOnSite} canAdd={profile !== 'admin'} defaultCat={profile === 'client' ? 'reserve' : 'pendant'} />}
       {tab === 'messages' && <SiteMessages siteId={id} orgId={myOrgOnSite} partner={partner} />}
       {tab === 'diffusion' && <SiteBroadcasts siteId={id} orgId={myOrgOnSite} parts={parts.data ?? []} />}

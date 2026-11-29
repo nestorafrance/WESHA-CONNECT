@@ -24,7 +24,7 @@ export const KIND_LABEL: Record<string, string> = {
 };
 
 export const ROLE_LABEL: Record<string, string> = {
-  owner: 'Chef d’entreprise', admin: 'Chef d’entreprise (associé)', manager: 'Responsable délégué', technician: 'Technicien', guest: 'Invité',
+  owner: 'Chef d’entreprise', admin: 'Chef d’entreprise (associé)', manager: 'Chargé d’affaires (chantiers attribués)', technician: 'Technicien', guest: 'Consultation (chantiers attribués)',
 };
 
 export const REPORT_CATEGORY: Record<string, string> = {
@@ -95,10 +95,12 @@ export function dayLabel(iso: string): string {
 }
 
 /** Les 5 profils de l'application */
-export type ProfileKey = 'admin' | 'chef' | 'technicien' | 'client' | 'fournisseur';
+export type ProfileKey = 'admin' | 'chef' | 'charge_affaires' | 'secretaire' | 'technicien' | 'client' | 'fournisseur';
 export const PROFILE_LABEL: Record<ProfileKey, string> = {
   admin: 'Administrateur WESHA',
   chef: 'Chef d’entreprise',
+  charge_affaires: 'Chargé d’affaires',
+  secretaire: 'Secrétariat',
   technicien: 'Technicien',
   client: 'Client',
   fournisseur: 'Fournisseur',
@@ -106,6 +108,8 @@ export const PROFILE_LABEL: Record<ProfileKey, string> = {
 export const PROFILE_HINT: Record<ProfileKey, string> = {
   admin: 'Vous validez les entreprises et suivez toute la plateforme.',
   chef: 'Vous créez les chantiers, planifiez, affectez et accordez les GO.',
+  charge_affaires: 'Vos chantiers attribués : planning, GO, matériel, plans et réserves.',
+  secretaire: 'Les chantiers qui vous sont confiés, en consultation : planning, plans, documents.',
   technicien: 'Vos interventions du jour, les accès du chantier, vos photos.',
   client: 'Vous suivez l’avancement de vos chantiers et recevez les fins de travaux.',
   fournisseur: 'Vous retrouvez l’adresse, les accès et les consignes de livraison.',
@@ -158,4 +162,17 @@ export const VERIF_STEP_LABEL: Record<VerifStep, string> = {
 export const VERIF_STEP_TONE: Record<VerifStep, 'green' | 'yellow' | 'red' | 'grey'> = {
   incomplete: 'grey', submitted: 'yellow', in_review: 'yellow', info_requested: 'red',
   verified: 'green', renewal_due: 'yellow', rejected: 'red', suspended: 'red',
+};
+
+/** Fonctions professionnelles (§122). Elles adaptent l'interface et proposent
+ *  un rôle minimal : elles ne donnent AUCUN droit par elles-mêmes. */
+export type FunctionCode = 'dirigeant' | 'charge_affaires' | 'secretaire' | 'technicien';
+export const FUNCTION_LABEL: Record<FunctionCode, string> = {
+  dirigeant: 'Dirigeant', charge_affaires: 'Chargé d’affaires', secretaire: 'Secrétaire / assistant(e)', technicien: 'Technicien',
+};
+export const FUNCTION_TEMPLATE: Record<FunctionCode, { role: string; hint: string }> = {
+  dirigeant: { role: 'admin', hint: 'Toute l’entreprise. À réserver aux associés ou cogérants.' },
+  charge_affaires: { role: 'manager', hint: 'Uniquement les chantiers que vous lui attribuerez.' },
+  secretaire: { role: 'guest', hint: 'Consultation des chantiers attribués. Ni matériel, ni validation, ni codes d’accès.' },
+  technicien: { role: 'technician', hint: 'Uniquement ses interventions affectées.' },
 };

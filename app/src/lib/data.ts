@@ -78,15 +78,25 @@ export interface Member {
   role: string;
   job_title: string | null;
   status: string;
+  function_code?: string | null;
+  trade_code?: string | null;
   name: string;
   phone: string | null;
 }
 
 /** Membres d'une entreprise avec leurs noms (visibles des seuls collègues) */
 export async function loadMembers(orgId: string, includeRevoked = false): Promise<Member[]> {
-  let q = supabase.from('memberships').select('id, user_id, role, job_title, status').eq('organization_id', orgId);
-  if (!includeRevoked) q = q.eq('status', 'active');
-  const ms = (await must(q)) as Omit<Member, 'name' | 'phone'>[];
+  const build = (cols: string) => {
+    let q = supabase.from('memberships').select(cols).eq('organization_id', orgId);
+    if (!includeRevoked) q = q.eq('status', 'active');
+    return q;
+  };
+  let ms: Omit<Member, 'name' | 'phone'>[];
+  try {
+    ms = (await must(build('id, user_id, role, job_title, status, function_code, trade_code'))) as unknown as Omit<Member, 'name' | 'phone'>[];
+  } catch {
+    ms = (await must(build('id, user_id, role, job_title, status'))) as unknown as Omit<Member, 'name' | 'phone'>[]; // base pas encore à jour
+  }
   const ids = ms.map((m) => m.user_id);
   const ps = ids.length
     ? ((await must(supabase.from('profiles').select('id, first_name, last_name, phone').in('id', ids))) as {

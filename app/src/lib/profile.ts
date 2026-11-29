@@ -28,7 +28,9 @@ export function useHomeProfile(): ProfileKey | null {
   const onlyAs = (k: string) => kinds.length > 0 && kinds.every((x) => x === k);
   if (onlyAs('client')) return 'client';
   if (onlyAs('fournisseur')) return 'fournisseur';
-  if (s.isManager) return 'chef';
+  if (s.isOwnerAdmin) return 'chef';
+  if (s.current.role === 'manager') return 'charge_affaires';
+  if (s.current.role === 'guest') return 'secretaire';
   if (s.current.role === 'technician') return 'technicien';
   return s.isAdmin ? 'admin' : 'technicien';
 }

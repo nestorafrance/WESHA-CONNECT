@@ -67,7 +67,8 @@ function WorkHome({ profile }: { profile: ProfileKey }) {
   const org = s.current!;
   const today = isoDay();
   const pending = org.organizations.verification !== 'verified';
-  const chef = profile === 'chef' || profile === 'admin';
+  const chef = profile === 'chef' || profile === 'admin' || profile === 'charge_affaires';
+  const secretary = profile === 'secretaire';
 
   const data = useLoad(async () => {
     const ints = (await must(
@@ -121,6 +122,12 @@ function WorkHome({ profile }: { profile: ProfileKey }) {
           <Tile icon="⚠️" label="Signalements" count={data.data?.reports} onClick={() => go('/chantiers')} />
           <Tile icon="📦" label="Matériel à valider" tone={data.data?.material ? 't-yellow' : ''} count={data.data?.material} onClick={() => go('/materiel')} />
           <Tile icon="➕" label="Nouveau chantier" tone="t-dark" onClick={() => go('/chantier/nouveau')} />
+        </div>
+      ) : secretary ? (
+        <div className="tiles">
+          <Tile icon="📅" label="Planning" onClick={() => go('/planning')} />
+          <Tile icon="🏗️" label="Chantiers confiés" onClick={() => go('/chantiers')} />
+          <Tile icon="📣" label="À lire" tone={data.data?.acks ? 't-yellow' : ''} count={data.data?.acks} onClick={() => go('/alertes')} />
         </div>
       ) : (
         <div className="tiles">

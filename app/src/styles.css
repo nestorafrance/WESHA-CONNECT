@@ -297,6 +297,8 @@ legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
 .role-client { background: #cfe3ff; color: #0b3a75; }
 .role-fournisseur { background: #ffe1b8; color: #6b3a00; }
 .role-technicien { background: #d7f0dc; color: #14532d; }
+.role-charge_affaires { background: #dbeafe; color: #1e3a8a; }
+.role-secretaire { background: #ede9fe; color: #4c1d95; }
 .role-admin { background: #e5dcff; color: #3b1f8a; }
 .site-role { margin: -4px 0 10px; }
 
@@ -342,3 +344,6 @@ a.btn:not(.btn-small) { line-height: 56px; }
 
 .doc-bpe { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--vert) 10%, var(--carte)); }
 .warn { color: var(--rouge); font-weight: 600; }
+
+.member-block { padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+.member-block:last-child { border-bottom: 0; }
