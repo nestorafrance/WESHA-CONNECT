@@ -69,6 +69,8 @@ const MESSAGES: Record<string, string> = {
   INFO_PENDING: 'Un complément a été demandé : attendez la réponse de l’entreprise.',
   SELF_ASSIGN_FORBIDDEN: 'Vous ne pouvez pas vous attribuer vous-même une fonction ou un chantier.',
   INVALID_FUNCTION: 'Fonction inconnue.',
+  CONSENT_REQUIRED: 'Cochez la case d’accord pour afficher votre photo.',
+  INVALID_VISIBILITY: 'Choix de visibilité invalide.',
   INFO_MISSING: 'Demande incomplète (ancienne version) : demandez un complément.',
 };
 

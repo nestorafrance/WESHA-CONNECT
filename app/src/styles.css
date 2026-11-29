@@ -347,3 +347,8 @@ a.btn:not(.btn-small) { line-height: 56px; }
 
 .member-block { padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
 .member-block:last-child { border-bottom: 0; }
+
+.avatar { border-radius: 50%; object-fit: cover; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
+.avatar-initials { background: #e2e8f0; color: #334155; font-weight: 700; }
+.member { gap: 10px; }
+.photo-row { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Avatar, cropToSquareJpeg, useAvatars } from '../lib/avatar';
 import { loadMembers } from '../lib/data';
 import { frDateTime, FUNCTION_LABEL, FUNCTION_TEMPLATE, PERMISSION_LABEL, ROLE_LABEL, type FunctionCode } from '../lib/format';
 import { go } from '../lib/router';
@@ -12,6 +13,7 @@ export function Team() {
   const canAdmin = s.isOwnerAdmin;
   const [tab, setTab] = useState<'membres' | 'inviter' | 'chantiers' | 'demandes' | 'delegations'>('membres');
   const members = useLoad(() => loadMembers(org.organization_id), [org.organization_id]);
+  const avatars = useAvatars((members.data ?? []).map((m) => m.user_id));
   const requests = useLoad(async () => (canAdmin ? must(supabase.from('join_requests').select('id, user_id, created_at, message').eq('organization_id', org.organization_id).eq('kind', 'join').eq('status', 'pending')) : []) as Promise<{ id: string; user_id: string; created_at: string; message: string | null }[]>, [org.organization_id]);
   const delegations = useLoad(async () => (canAdmin ? must(supabase.from('delegations').select('*').eq('organization_id', org.organization_id).order('created_at', { ascending: false })) : []) as Promise<{
     id: string; grantee_membership_id: string; permission: string; expires_at: string; revoked_at: string | null;
@@ -55,6 +57,7 @@ export function Team() {
           {members.loading && <Loading />}
           {(members.data ?? []).map((m) => (
             <div key={m.id} className="member">
+              <Avatar name={m.name} url={avatars[m.user_id]} />
               <div className="row-main">
                 <strong>{m.name}{m.user_id === s.userId ? ' (vous)' : ''}</strong>
                 <span className="muted small">{m.function_code ? FUNCTION_LABEL[m.function_code as FunctionCode] : ''}{m.job_title ? ` · ${m.job_title}` : ''}{m.phone ? ` · ${m.phone}` : ''}</span>
@@ -364,6 +367,7 @@ export function Profile() {
     <div className="page">
       <TopBar title="Profil" />
       <Tabs tabs={[['profil', 'Mon profil'], ['entreprise', 'Mon entreprise']]} value={tab} onChange={setTab} />
+      {tab === 'profil' && <PhotoCard />}
       {tab === 'profil' && (
         <Card>
           <p className="muted small">{s.email}</p>
@@ -435,5 +439,124 @@ export function Sos() {
         <Btn kind="danger" onClick={() => go('/signaler')}>Signaler un danger sur le chantier</Btn>
       </Card>
     </div>
+  );
+}
+
+type PhotoState = { photo_path: string | null; photo_consent_at: string | null; photo_visibility: string; photo_external_consent: boolean };
+const VISIBILITY_LABEL: Record<string, string> = {
+  moi: 'Moi seulement',
+  entreprise: 'Mon entreprise',
+  chantiers: 'Mon entreprise et les entreprises de mes chantiers',
+};
+
+/** Photo de profil facultative (§127) : accord explicite, visibilité choisie, retrait à tout moment. */
+function PhotoCard() {
+  const s = useSession();
+  const name = `${s.profile?.first_name ?? ''} ${s.profile?.last_name ?? ''}`.trim() || (s.email ?? '?');
+  const st = useLoad(async () => {
+    try {
+      return (await must(supabase.from('profiles').select('photo_path, photo_consent_at, photo_visibility, photo_external_consent').eq('id', s.userId!).single())) as PhotoState;
+    } catch { return null; } // base pas encore à jour
+  }, [s.userId]);
+  const mine = useAvatars(st.data?.photo_path && s.userId ? [s.userId] : []);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [consent, setConsent] = useState(false);
+  const [visibility, setVisibility] = useState('entreprise');
+  const [external, setExternal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pick = async (f: File | null) => {
+    setFile(f); setError(null);
+    if (!f) { setPreview(null); return; }
+    try { setPreview(URL.createObjectURL(await cropToSquareJpeg(f, zoom, 256))); } catch (x) { setError(humanError(x)); }
+  };
+  const rezoom = async (z: number) => {
+    setZoom(z);
+    if (file) try { setPreview(URL.createObjectURL(await cropToSquareJpeg(file, z, 256))); } catch { /* aperçu seulement */ }
+  };
+  if (st.data === null) return null; // fonctionnalité pas encore active sur le serveur
+  const has = !!st.data?.photo_path;
+
+  return (
+    <Card>
+      <h3>Photo de profil <span className="muted small">(facultative)</span></h3>
+      <div className="photo-row">
+        <Avatar name={name} url={preview ?? (s.userId ? mine[s.userId] : null)} size={88} />
+        <p className="small muted">Sans photo, vos collègues voient vos initiales. La photo sert seulement à vous reconnaître dans l’application :
+          pas de reconnaissance faciale, pas de publicité, pas de surveillance. Elle ne remplace pas la vérification d’identité.</p>
+      </div>
+      {has && !file && (
+        <>
+          <Field label="Qui peut voir ma photo ?">
+            <select value={st.data!.photo_visibility} onChange={async (e) => {
+              try { await rpc('set_photo_privacy', { p_visibility: e.target.value, p_external: st.data!.photo_external_consent }); toast('Préférence enregistrée'); await st.reload(); }
+              catch (x) { setError(humanError(x)); }
+            }}>
+              {Object.entries(VISIBILITY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+          <label className="check">
+            <input type="checkbox" checked={st.data!.photo_external_consent} onChange={async (e) => {
+              try { await rpc('set_photo_privacy', { p_visibility: st.data!.photo_visibility, p_external: e.target.checked }); await st.reload(); }
+              catch (x) { setError(humanError(x)); }
+            }} /> J’accepte aussi son usage sur des badges ou documents remis à l’extérieur
+          </label>
+          <p className="small muted">Accord donné le {new Date(st.data!.photo_consent_at!).toLocaleDateString('fr-FR')}.</p>
+        </>
+      )}
+      <div className="btn-row">
+        <label className="btn btn-secondary btn-small">📷 Prendre une photo
+          <input hidden type="file" accept="image/*" capture="user" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="btn btn-secondary btn-small">🖼️ Importer
+          <input hidden type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+        </label>
+        {has && !file && (
+          <Btn small kind="danger" onClick={async () => {
+            if (!window.confirm('Retirer votre photo ? Elle ne sera plus visible de personne.')) return;
+            try {
+              await rpc('remove_profile_photo');
+              await supabase.storage.from('profile-photos').remove([st.data!.photo_path!]);
+              toast('Photo retirée'); await st.reload();
+            } catch (x) { setError(humanError(x)); }
+          }}>Retirer ma photo</Btn>
+        )}
+      </div>
+      {file && (
+        <>
+          <Field label="Recadrage (zoom)"><input type="range" min={1} max={3} step={0.1} value={zoom} onChange={(e) => rezoom(Number(e.target.value))} /></Field>
+          <Field label="Qui pourra voir ma photo ?">
+            <select value={visibility} onChange={(e) => setVisibility(e.target.value)}>
+              {Object.entries(VISIBILITY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+          <label className="check"><input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />
+            J’accepte aussi son usage sur des badges ou documents remis à l’extérieur (facultatif)</label>
+          <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            J’accepte que ma photo soit affichée dans WESHA CONNECT aux personnes choisies ci-dessus. Je peux retirer cet accord à tout moment.</label>
+          <ErrorBox error={error} />
+          <div className="btn-row">
+            <Btn disabled={!consent || busy} onClick={async () => {
+              setBusy(true); setError(null);
+              try {
+                const blob = await cropToSquareJpeg(file, zoom, 512);
+                const path = `${s.userId}/photo-${Date.now()}.jpg`;
+                const up = await supabase.storage.from('profile-photos').upload(path, blob, { contentType: 'image/jpeg' });
+                if (up.error) throw up.error;
+                const old = st.data?.photo_path;
+                await rpc('set_profile_photo', { p_path: path, p_consent: true, p_visibility: visibility, p_external: external });
+                if (old) await supabase.storage.from('profile-photos').remove([old]);
+                toast('Photo enregistrée'); setFile(null); setPreview(null); setConsent(false); await st.reload();
+              } catch (x) { setError(humanError(x)); } finally { setBusy(false); }
+            }}>Enregistrer la photo</Btn>
+            <Btn kind="secondary" onClick={() => { setFile(null); setPreview(null); setConsent(false); }}>Annuler</Btn>
+          </div>
+        </>
+      )}
+      {!file && <ErrorBox error={error} />}
+    </Card>
   );
 }

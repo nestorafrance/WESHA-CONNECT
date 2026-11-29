@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v4 — ajout §122 à §126). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v5 — ajout §127). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -36,7 +36,7 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | PILOT-1 | Matrice ascenseurs × niveaux | envisagé | envisagé | lot 6 |
 | OPS-1 | Sauvegardes + restauration testée | envisagé | — | décision n° 1 (Supabase Pro) |
 | OPS-2 | Publication automatique depuis GitHub | envisagé | — | liaison Netlify à faire |
-| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 332 contrôles locaux (dont 42 §122 pas encore en ligne), scénarios rejoués sur la base en ligne |
+| SEC-1 | Isolation entre entreprises vérifiée par tests | déployé | — | 353 contrôles locaux (dont 63 pour §122 et §127, pas encore en ligne), scénarios rejoués sur la base en ligne |
 | SEC-2 | Revue de sécurité indépendante | envisagé | — | avant données sensibles |
 | BP-1 | §118 Refus d'accès par défaut ; un élément « partagé » n'est visible que du donneur d'ordre, du décideur du GO et du client (plus des autres entreprises du chantier) | déployé | — | migration 8 `business_protect`, test `business_protect.sql` |
 | BP-2 | §118 Test EMC / concurrent / client commun / donneur d'ordre / fournisseur : balayage de toutes les tables, fichiers, URL directe, API, identifiant modifié | déployé | — | 41 contrôles, passés en local et en ligne (transaction annulée, 0 trace) |
@@ -80,3 +80,9 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | TRF-1 | §124 V1 : déclaration interne des restrictions de circulation (GPS, horaires, photos, documents, notifications) | envisagé | envisagé | V2 collectivités, V3 Waze / Google (intégrations officielles uniquement) |
 | CF-1 | §125 V1 : fiche base vie (équipements disponible / indisponible / non renseigné), GPS, liens de recherche cartographique | envisagé | envisagé | regroupé avec GPS-4, BV-1, BV-2 |
 | SA-1 | §126 V1 : fiche d'accès (entrées, véhicules, hauteurs, parkings, transports, statut autorisé / interdit / recommandé / sur autorisation) | envisagé | envisagé | regroupé avec GPS-4, BV-1 ; aucun suivi des trajets |
+| ID-1 | §127 Photo de profil facultative, initiales sinon | testé (local) | développé | migration 11, test `profile_photo.sql` ; **pas encore en ligne** |
+| ID-2 | §127 Accord explicite, daté, révocable ; usage extérieur (badges) : accord distinct, refusé par défaut | testé (local) | développé | `set_profile_photo`, `set_photo_privacy` |
+| ID-3 | §127 Visibilité choisie (moi / entreprise / chantiers), jamais publique, sans exception pour dirigeant ni admin | testé (local) | développé | `can_see_profile_photo` |
+| ID-4 | §127 Retrait immédiat ; ancien collègue sans accès ; fichier effaçable par la personne | testé (local) | développé | test |
+| ID-5 | §127 Métadonnées (GPS) retirées | — | développé | réencodage dans le téléphone ; non vérifiable par le serveur |
+| ID-6 | §127 Affichage dans plannings, messages, interventions, organigrammes | envisagé | partiel | équipe et profil seulement pour l'instant |
