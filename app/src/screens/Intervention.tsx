@@ -110,6 +110,7 @@ export function InterventionDetail({ id }: { id: string }) {
             {isExecManager && i.status === 'termine' && (
               <Btn onClick={() => run('set_intervention_status', { p_int: id, p_status: 'receptionne', p_note: note || null }, 'Réceptionnée')}>Réceptionner</Btn>
             )}
+            <Btn kind="ghost" onClick={() => go(`/chantier/${i.site_id}?t=documents`)}>📐 Plans du chantier</Btn>
             {canAct && <Btn kind="secondary" onClick={() => go(`/materiel/nouveau?int=${id}`)}>Demander du matériel</Btn>}
             {canAct && <Btn kind="danger" onClick={() => go(`/signaler?site=${i.site_id}&int=${id}`)}>Signaler un blocage</Btn>}
           </div>

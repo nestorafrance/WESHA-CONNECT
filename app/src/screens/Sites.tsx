@@ -1,3 +1,4 @@
+import { SiteDocuments } from './Documents';
 import { useEffect, useRef, useState } from 'react';
 import {
   type Intervention, INT_SELECT, loadParticipants, type Participant, type Site, SITE_SELECT, signedUrls, uploadPhoto,
@@ -163,7 +164,7 @@ export function SiteEdit({ id }: { id: string }) {
   return <SiteForm site={site.data} />;
 }
 
-type TabKey = 'infos' | 'interventions' | 'signalements' | 'photos' | 'messages' | 'diffusion' | 'entreprises';
+type TabKey = 'infos' | 'interventions' | 'documents' | 'signalements' | 'photos' | 'messages' | 'diffusion' | 'entreprises';
 
 export function SiteDetail({ id, tab: initialTab }: { id: string; tab?: string }) {
   const s = useSession();
@@ -177,10 +178,10 @@ export function SiteDetail({ id, tab: initialTab }: { id: string; tab?: string }
   const profile = useSiteProfile(id, fallback) ?? fallback;
   const partner = profile === 'client' || profile === 'fournisseur';
   const tabsFor: Record<ProfileKey, [TabKey, string][]> = {
-    chef: [['infos', 'Infos'], ['interventions', 'Interventions'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
-    admin: [['infos', 'Infos'], ['interventions', 'Interventions'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
-    technicien: [['infos', 'Accès'], ['interventions', 'Interventions'], ['photos', 'Photos'], ['messages', 'Messages'], ['signalements', 'Signalements'], ['diffusion', 'Consignes']],
-    client: [['interventions', 'Avancement'], ['photos', 'Photos'], ['signalements', 'Réserves'], ['messages', 'Messages'], ['diffusion', 'Informations'], ['infos', 'Chantier'], ['entreprises', 'Intervenants']],
+    chef: [['infos', 'Infos'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
+    admin: [['infos', 'Infos'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['signalements', 'Signalements'], ['photos', 'Photos'], ['messages', 'Messages'], ['diffusion', 'Diffusion'], ['entreprises', 'Participants']],
+    technicien: [['infos', 'Accès'], ['interventions', 'Interventions'], ['documents', 'Plans'], ['photos', 'Photos'], ['messages', 'Messages'], ['signalements', 'Signalements'], ['diffusion', 'Consignes']],
+    client: [['interventions', 'Avancement'], ['photos', 'Photos'], ['documents', 'Plans'], ['signalements', 'Réserves'], ['messages', 'Messages'], ['diffusion', 'Informations'], ['infos', 'Chantier'], ['entreprises', 'Intervenants']],
     fournisseur: [['infos', 'Accès & livraison'], ['messages', 'Messages'], ['diffusion', 'Informations'], ['signalements', 'Signaler']],
   };
   const tabs = tabsFor[profile];
@@ -202,6 +203,7 @@ export function SiteDetail({ id, tab: initialTab }: { id: string; tab?: string }
       {tab === 'infos' && <SiteInfos site={x} showCodes={!partner} />}
       {tab === 'interventions' && <SiteInterventions siteId={id} parts={parts.data ?? []} />}
       {tab === 'signalements' && <SiteReports siteId={id} isOwnerManager={isOwnerManager} profile={profile} />}
+      {tab === 'documents' && <SiteDocuments siteId={id} myOrgId={myOrgOnSite} canManage={profile === 'chef' && s.managerOrgIds.includes(myOrgOnSite)} />}
       {tab === 'photos' && <SitePhotos siteId={id} orgId={myOrgOnSite} canAdd={profile !== 'admin'} defaultCat={profile === 'client' ? 'reserve' : 'pendant'} />}
       {tab === 'messages' && <SiteMessages siteId={id} orgId={myOrgOnSite} partner={partner} />}
       {tab === 'diffusion' && <SiteBroadcasts siteId={id} orgId={myOrgOnSite} parts={parts.data ?? []} />}

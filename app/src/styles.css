@@ -339,3 +339,6 @@ a.btn:not(.btn-small) { line-height: 56px; }
   .hero { background: #1d1d1d; border: 1px solid var(--bord); }
   .card { box-shadow: none; }
 }
+
+.doc-bpe { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--vert) 10%, var(--carte)); }
+.warn { color: var(--rouge); font-weight: 600; }
