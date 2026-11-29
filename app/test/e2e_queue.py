@@ -42,6 +42,19 @@ async def main():
         raw = await page.evaluate(RAW_DUMP)
         ok(raw["n"] == 2 and "A_HAUT" not in raw["plain"] and "TEXTE-SECRET" not in raw["plain"], "stockage local chiffré (cotes illisibles en clair)")
         ok(raw["blobs"] == 1 and "IMAGE-SECRETE" not in raw["blobPlain"], "photo chiffrée sur l'appareil")
+        # Journée complète hors ligne : 150 relevés de cotes + 30 photos de 2 Mo
+        n = await page.evaluate("""async ([u, p]) => {
+          for (let k = 0; k < 150; k++) await window.Q.enqueueSurvey(u, {...p, vals: {A_HAUT: k}});
+          const big = new Uint8Array(2 * 1024 * 1024); crypto.getRandomValues(big.subarray(0, 65536));
+          for (let k = 0; k < 30; k++) await window.Q.enqueueSurvey(u, {...p, method: 'photo', vals: {}}, new Blob([big], {type: 'image/jpeg'}));
+          return (await window.Q.listQueue()).length; }""", [UID, PAYLOAD])
+        ok(n == 182, f"journée complète sans réseau : {n} éléments enregistrés (150 relevés + 30 photos + 2)")
+        await page.close(); page = await ctx.new_page()
+        await ctx.set_offline(False); await page.goto(URL); await page.wait_for_function("window.QREADY"); await ctx.set_offline(True)
+        items = await page.evaluate("() => window.Q.listQueue()")
+        ok(len(items) == 182 and all(i["status"] == "local" for i in items), "rien de perdu après réouverture, rien déclaré envoyé")
+        vals = sorted(i["payload"]["vals"]["A_HAUT"] for i in items if i["payload"]["method"] == "cotes")
+        ok(vals.count(120) == 2 and len(vals) == 151 and set(range(150)) <= set(vals), "chaque cote retrouvée à l'identique")
         # Un autre navigateur (autre clé) ne lit rien
         ctx2 = await b.new_context(); p2 = await ctx2.new_page()
         await p2.goto(URL); await p2.wait_for_function("window.QREADY")

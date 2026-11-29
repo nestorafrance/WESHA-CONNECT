@@ -44,8 +44,13 @@ function speak(text: string) {
     window.speechSynthesis.speak(u);
   } catch { /* lecture vocale indisponible sur cet appareil */ }
 }
+/** §137 : les aides (lecture, dictée) peuvent être masquées par chacun, sur son téléphone. */
+const ASSIST_KEY = 'wesha-assist-voice';
+export function assistOn(): boolean { try { return localStorage.getItem(ASSIST_KEY) !== 'off'; } catch { return true; } }
+function setAssist(on: boolean) { try { localStorage.setItem(ASSIST_KEY, on ? 'on' : 'off'); } catch { /* stockage bloqué */ } }
+
 function SpeakBtn({ text }: { text: string }) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !assistOn()) return null;
   return <button type="button" className="speak" onClick={() => speak(text)} aria-label={`Écouter : ${text}`}>🔊</button>;
 }
 
@@ -77,6 +82,7 @@ export function SurveyScreen({ interventionId }: { interventionId: string }) {
   const [accessId, setAccessId] = useState<string | null>(null);
   const [mode, setMode] = useState<'choix' | 'cotes' | 'photo' | 'dessin' | 'bureau'>('choix');
   const queue = useQueue(uid);
+  const [voice, setVoice] = useState(assistOn());
   const reload = async () => {
     try { setData(await loadCtx(interventionId, uid)); setError(null); }
     catch (x) { setError(navigator.onLine ? humanError(x) : 'Pas de réseau, et ce relevé n’a pas encore été ouvert sur ce téléphone. Ouvrez-le une fois avec du réseau.'); }
@@ -122,6 +128,10 @@ export function SurveyScreen({ interventionId }: { interventionId: string }) {
             <Btn kind="secondary" onClick={() => setAccessId(nextAccess(ctx, access.id))} disabled={!nextAccess(ctx, access.id)}>➡️ Porte suivante</Btn>
           </div>
           {canOffice && <Btn kind="ghost" onClick={() => setMode('bureau')}>🗂️ Bureau : préparer, valider, exporter</Btn>}
+          <label className="assist-toggle">
+            <input type="checkbox" checked={voice} onChange={(e) => { setAssist(e.target.checked); setVoice(e.target.checked); }} />
+            🔊🎤 Afficher l’écoute et la dictée
+          </label>
         </>
       )}
       {access && mode === 'cotes' && (
@@ -241,7 +251,7 @@ function CotesEntry({ onSave, onCancel }: { onSave: (vals: Record<string, number
     setVals(nv); setTyped(''); setHeard(null);
     setCur(nextField(cur, nv));
   };
-  const SR = (window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec }).SpeechRecognition
+  const SR = !assistOn() ? undefined : (window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec }).SpeechRecognition
     ?? (window as unknown as { webkitSpeechRecognition?: new () => SpeechRec }).webkitSpeechRecognition;
   const dictate = () => {
     if (!SR) return;
