@@ -1,6 +1,6 @@
 # Registre des exigences — WESHA CONNECT
 
-Version du registre : 2026-11-29 (v7 — ajout §130). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
+Version du registre : 2026-11-29 (v8 — ajout §131 et §132 ; migrations 10 et 12 en ligne). Risques : voir `REGISTRE-RISQUES.md`. Tenu à jour à chaque livraison.
 
 États : **envisagé** → **validé** (par le fondateur) → **développé** → **testé** (tests automatiques qui passent) → **déployé** (en ligne et utilisable).
 Une exigence n'est « déployée » que si elle est réellement en ligne. Rien n'est simulé.
@@ -70,11 +70,11 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | ST-1 | §120 Couche terrain complémentaire des ERP (pas d'ERP complet en V1) | validé | — | cadre du backlog |
 | ST-2 | §120 Modules activables par entreprise, noyau commun sans migration destructive | envisagé | envisagé | à concevoir avant le 2e module payant |
 | ST-3 | §120 WESHA BRIDGE (API, imports/exports, webhooks), source de référence par donnée | envisagé | envisagé | phase 6 |
-| SP-1 | §122 Chargé d'affaires limité aux chantiers attribués (affaires, interventions, matériel, plans, alertes) | testé (local) | développé | migration 10, test `smart_profile.sql` ; **pas encore appliquée en ligne** |
-| SP-2 | §122 Secrétaire : consultation des chantiers attribués, aucune écriture, ni matériel ni codes | testé (local) | développé | idem |
-| SP-3 | §122 Fonction et métier séparés des droits ; changement historisé ; jamais par soi-même | testé (local) | développé | `set_member_function` |
-| SP-4 | §122 Invitation préparée (nom, fonction, métier, droits minimaux proposés) | testé (local) | développé | `invite_member` v2 |
-| SP-5 | §122 Attribution / retrait des chantiers par le dirigeant, historisés | testé (local) | développé | onglet « Chantiers attribués » |
+| SP-1 | §122 Chargé d'affaires limité aux chantiers attribués (affaires, interventions, matériel, plans, alertes) | déployé | développé | migration 10, test `smart_profile.sql` rejoué en ligne |
+| SP-2 | §122 Secrétaire : consultation des chantiers attribués, aucune écriture, ni matériel ni codes | déployé | développé | idem |
+| SP-3 | §122 Fonction et métier séparés des droits ; changement historisé ; jamais par soi-même | déployé | développé | `set_member_function` |
+| SP-4 | §122 Invitation préparée (nom, fonction, métier, droits minimaux proposés) | déployé | développé | `invite_member` v2 |
+| SP-5 | §122 Attribution / retrait des chantiers par le dirigeant, historisés | déployé | développé | onglet « Chantiers attribués » |
 | SP-6 | §122 V2 : fonctions personnalisées, BE, livreurs, SPS, SSIAP, multi-agences ; V3 : SSO, SCIM | envisagé | envisagé | — |
 | SSD-1 | §123 Structure V1 des références produits, documents techniques et bibliothèques privées | envisagé | — | à concevoir avec le module catalogues ; configurateur et IA plus tard |
 | TRF-1 | §124 V1 : déclaration interne des restrictions de circulation (GPS, horaires, photos, documents, notifications) | envisagé | envisagé | V2 collectivités, V3 Waze / Google (intégrations officielles uniquement) |
@@ -87,10 +87,10 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | ID-5 | §127 Métadonnées (GPS) retirées | — | développé | réencodage dans le téléphone ; non vérifiable par le serveur |
 | ID-6 | §127 Affichage dans plannings, messages, interventions, organigrammes | envisagé | partiel | équipe et profil seulement pour l'instant |
 | ID-7 | §128 Inscription des salariés sans pièce d'identité, sécurité sociale, nationalité, domicile, salaire ni santé | testé (local) | déployé | aucune colonne de ce type (contrôlé par test) |
-| BTP-1 | §128 Carte BTP seulement si le salarié y est soumis (choix de l'employeur) | testé (local) | développé | migration 12, test `btp_card.sql` ; **pas encore en ligne** |
-| BTP-2 | §128 Enregistrée par l'employeur, consultée par le salarié ; « déposée » ≠ « vérifiée » ; remplacement historisé | testé (local) | développé | `add_btp_card`, `verify_btp_card` |
-| BTP-3 | §128 Espace privé ; ni collègues, ni chargés d'affaires, ni autres entreprises ; ancien employeur coupé | testé (local) | développé | test |
-| BTP-4 | §128 Ouverture du fichier par l'employeur journalisée et limitée à 5 minutes (contrôle par la base) | testé (local) | développé | `open_btp_card` |
+| BTP-1 | §128 Carte BTP seulement si le salarié y est soumis (choix de l'employeur) | déployé | développé | migration 12, test `btp_card.sql` rejoué en ligne |
+| BTP-2 | §128 Enregistrée par l'employeur, consultée par le salarié ; « déposée » ≠ « vérifiée » ; remplacement historisé | déployé | développé | `add_btp_card`, `verify_btp_card` |
+| BTP-3 | §128 Espace privé ; ni collègues, ni chargés d'affaires, ni autres entreprises ; ancien employeur coupé | déployé | développé | test |
+| BTP-4 | §128 Ouverture du fichier par l'employeur journalisée et limitée à 5 minutes (contrôle par la base) | déployé | développé | `open_btp_card` |
 | BTP-5 | §128 Vérification officielle automatique ; consultation hors ligne chiffrée | envisagé | envisagé | dépend d'un accès officiel et du lot hors ligne |
 | SEC-ACC-1 | §129 V1 : exigences configurables par chantier sensible, demandes de justificatifs, statuts, liens vers les portails externes | envisagé | envisagé | lot à part ; pièces d'identité jamais demandées à l'inscription |
 | SEC-ACC-2 | §129 V2 : transmission sécurisée des pièces, après audit | envisagé | — | — |
@@ -99,3 +99,6 @@ Base : base de données Supabase en ligne · Interface : application publiée su
 | OFF-4 | §130 V1 Informations d'accès des chantiers des 3 prochains jours hors ligne (adresse, GPS, accès, horaires, sécurité) ; codes d'accès jamais copiés | — | testé | idem ; copie faite au démarrage et au retour du réseau |
 | OFF-5 | §115 File d'attente des actions hors ligne (photos, statuts, signalements) avec états visibles | envisagé | envisagé | prochain lot ; aujourd'hui rien n'est envoyé hors ligne et l'écran le dit |
 | OFF-6 | §130 V2 Badges signés et lecteurs autonomes ; V3 portiques | envisagé | — | après audit cryptographique |
+| DLV-1 | §131 Véhicules motorisés de livraison : âge strictement inférieur à 5 ans, alertes à 6 mois / 3 mois / 30 jours, plus de nouvelle mission à l'échéance (mission en cours non interrompue, compte du livreur jamais désactivé) | envisagé | envisagé | module WESHA DELIVERY (phase 3) ; examen juridique de proportionnalité avant ouverture |
+| DLV-2 | §131 Fiche véhicule, justificatifs privés (jamais montrés aux clients), contrôle humain (OCR ≠ validation), multi-véhicules, signalement de panne | envisagé | envisagé | idem |
+| DLV-3 | §132 Vélos, VAE, vélos cargo : aucune condition ni question d'âge, aucune expiration ; formulaire adapté à la catégorie | envisagé | envisagé | idem |
